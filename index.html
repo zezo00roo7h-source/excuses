@@ -636,6 +636,16 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 @media (max-width:360px){.apphead h1{font-size:1.0625rem}.apphead p{font-size:.75rem}.appic{width:44px;height:44px}.hbtn2{width:38px;height:38px}.tool{min-height:80px;font-size:.8125rem}.s3{min-height:88px}.s3 b{font-size:1.3rem}}
 @media (max-width:360px){.hbtn2[data-act=focusSearch]{display:none}}
 .tab.on{color:var(--accent);font-weight:600}.tab.on .pill{background:var(--accent-soft)}
+.tr{color:#C0392B}.tz{color:#9A9A9A}
+.ctools .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:360px){.ctools .nm{font-size:.8125rem;white-space:normal;line-height:1.35}.tools .tool{font-size:.8125rem}}
+.ctools .tool{gap:4px;min-height:96px}
+.ctools .nm{font-weight:600;font-size:.9375rem}
+.tool .cs{font-size:.75rem;font-weight:500}
+.tool.done{background:#FBFDFB}
+.tool:disabled{opacity:.45}
+.attbar .hbtn{border-radius:var(--rc)}
+.shead .sub{font-size:.75rem}
 </style>
 </head>
 <body>
@@ -1323,18 +1333,21 @@ async function addLog(sid, type, to, note) { const r = {id:'lg|' + uid(), kind:'
 
 /* ---------- الحضور والغياب ---------- */
 let attDate = null, attDraft = null;
+const shortCls = c => { let l = c.name.replace(/^ثاني ثانوي\s*/, '').replace(/^\/\s*/, ''); const m = l.match(/^(\d+)\s*\((.+)\)$/); if (m) l = m[2] + ' / ' + m[1]; return l || c.name; };
 function vAtt() {
   if (!attDate) attDate = todayISO();
   $('#barTitle').textContent = 'الحضور والغياب';
   const recs = S.classes.map(c => ({c, st:stuOf(c.id).length, rec:attOf(attDate, c.id)}));
-  const done = recs.filter(r => r.rec), reg = done.reduce((a, r) => a + r.st, 0), abs = done.reduce((a, r) => a + Object.keys(r.rec.absent || {}).length, 0);
-  $('#view').innerHTML = `<div class="pagehead"><span class="ic">${IC.att}</span><div class="head"><h2>تحضير ${esc(dayName(attDate))}</h2><p class="sub">${esc(hijri(attDate))} · ${esc(attDate)}</p></div></div>
-    <div class="field">تاريخ التحضير<div class="daynav"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDate', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div></div>
-    ${isWeekend(attDate) ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
-    <div class="stats"><div class="stat"><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><div class="stat"><b>${reg - abs}</b><span>حاضرة</span></div><div class="stat"><b>${abs}</b><span>غائبة</span></div></div>
-    ${recs.length ? `<div class="list">${recs.map(r => { const n = r.rec ? Object.keys(r.rec.absent || {}).length : 0; return `<button class="item" data-act="openAttCls" data-id="${r.c.id}"><span class="txt"><span class="name">${esc(r.c.name)}</span><span class="sub">${r.st} طالبة</span></span><span class="count ${r.rec ? (n ? 'warn' : 'has') : ''}">${r.rec ? (n ? n + ' غائبة' : 'الكل حاضرات') : S.drafts.some(d => d.id === 'draft|' + attDate + '|' + r.c.id) ? '● مسودة' : 'لم يُحضَّر'}</span>${IC.chev}</button>`; }).join('')}</div>` : '<div class="empty">' + IC.users + '<span>أضيفي الفصول أولاً من الرئيسية.</span></div>'}
-    <button class="formcard" data-act="pdfOfficial"><span class="fic">${IC.print}</span><span class="txt"><b>كشف حضور وغياب طلاب المدرسة</b><span>النموذج الورقي (و.ط.ع.ن-03-30) بنفس التقسيم، جاهز للطباعة</span></span>${IC.chev}</button>
-    <div class="actions"><button class="btn grow" data-act="pdfDaily" ${done.length ? '' : 'disabled'}>${IC.pdf} الكشف اليومي (PDF)</button><button class="btn grow" data-act="openWeek">${IC.file} الحصر الأسبوعي</button></div><div class="actions"><button class="btn grow" data-act="openAttReport">${IC.cal} سجل الغياب</button><button class="btn grow" data-act="dashMonth">${IC.users} كثيرات الغياب</button></div>`;
+  const done = recs.filter(r => r.rec), reg = done.reduce((a, r) => a + r.st, 0), abs = done.reduce((a, r) => a + Object.keys(r.rec.absent || {}).length, 0), we = isWeekend(attDate);
+  const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['openAttReport','سجل الغياب','tb','cal'],['dashMonth','كثيرات الغياب','to','users'],['askUnex','بدون عذر','tg','phone']];
+  $('#view').innerHTML = `<div class="daynav attbar"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDate', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div>
+    ${we ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
+    <div class="stat3"><div class="s3"><span class="si tp">${IC.att}</span><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><div class="s3"><span class="si tg">${IC.users}</span><b>${done.length ? reg - abs : '—'}</b><span>حاضرة</span></div><div class="s3"><span class="si tr">${IC.x}</span><b>${done.length ? abs : '—'}</b><span>غائبة</span></div></div>
+    <section class="hsec"><div class="shead"><h3>الفصول</h3><span class="sub">اضغطي على الفصل للتحضير</span></div>
+    ${recs.length ? `<div class="tools ctools">${recs.map(r => { const n = r.rec ? Object.keys(r.rec.absent || {}).length : 0, dr = !r.rec && S.drafts.some(d => d.id === 'draft|' + attDate + '|' + r.c.id);
+      const [cl, ic, lb] = r.rec ? (n ? ['to', IC.users, n + ' غائبة'] : ['tg', IC.att, 'حاضرات ✓']) : dr ? ['tgo', IC.edit, 'مسودة'] : ['tz', IC.att, 'لم يُحضَّر'];
+      return `<button class="tool ${r.rec ? 'done' : ''}" data-act="openAttCls" data-id="${r.c.id}" aria-label="${esc(r.c.name)}، ${lb}"><span class="ti ${cl}">${ic}</span><span class="nm">${esc(shortCls(r.c))}</span><span class="cs ${cl}">${lb}</span></button>`; }).join('')}</div>` : '<div class="empty">' + IC.users + '<span>أضيفي الفصول أولاً من قسم الطالبات.</span></div>'}</section>
+    <section class="hsec"><div class="shead"><h3>أدوات الحضور</h3></div><div class="tools">${ATOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}" ${a === 'pdfDaily' && !done.length ? 'disabled' : ''}><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>`;
 }
 let attFilter = 'all', aq = '', attHist = [], draftT = null;
 const draftId = (date, cid) => 'draft|' + date + '|' + cid;
