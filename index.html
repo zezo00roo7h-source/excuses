@@ -1339,7 +1339,7 @@ function vAtt() {
   $('#barTitle').textContent = 'الحضور والغياب';
   const recs = S.classes.map(c => ({c, st:stuOf(c.id).length, rec:attOf(attDate, c.id)}));
   const done = recs.filter(r => r.rec), reg = done.reduce((a, r) => a + r.st, 0), abs = done.reduce((a, r) => a + Object.keys(r.rec.absent || {}).length, 0), we = isWeekend(attDate);
-  const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['openAttReport','سجل الغياب','tb','cal'],['dashMonth','كثيرات الغياب','to','users'],['askUnex','بدون عذر','tg','phone']];
+  const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['openAttReport','سجل الغياب','tb','cal'],['monthForm','الحصر الشهري','to','users'],['askUnex','بدون عذر','tg','phone']];
   $('#view').innerHTML = `<div class="daynav attbar"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDate', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div>
     ${we ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
     <div class="stat3"><div class="s3"><span class="si tp">${IC.att}</span><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><div class="s3"><span class="si tg">${IC.users}</span><b>${done.length ? reg - abs : '—'}</b><span>حاضرة</span></div><div class="s3"><span class="si tr">${IC.x}</span><b>${done.length ? abs : '—'}</b><span>غائبة</span></div></div>
@@ -1468,7 +1468,7 @@ function attBody(b) {
   const stuRow = o => { const c = cls(o.s.classId); return `<button class="item" data-act="openStudent" data-id="${o.s.id}"><span class="txt"><span class="name">${esc(o.s.name)}</span><span class="sub">${esc(c ? c.name : '')} · بعذر ${o.ex} · بدون عذر ${o.unex}</span></span><span class="count ${o.abs >= al ? 'warn' : 'has'}">${o.abs} يوم</span>${IC.chev}</button>`; };
   b.innerHTML = `<div class="stats"><div class="stat"><b>${A.rate}%</b><span>نسبة الحضور</span></div><div class="stat"><b>${A.exTot}</b><span>غياب بعذر</span></div><div class="stat"><b>${A.unexTot}</b><span>بدون عذر</span></div></div>
     <p class="sub">أيام التحضير في الفترة: ${A.days} · إجمالي الغياب: ${A.absTot}</p>
-    <div class="actions"><button class="btn primary grow" data-act="pdfFrequent">${IC.pdf} استمارة كثيرات الغياب</button><button class="btn grow" data-act="pdfDisc">${IC.pdf} كشف المنضبطات</button></div>
+    <div class="actions"><button class="btn primary grow" data-act="pdfFrequent">${IC.pdf} الحصر الشهري (كثيرات الغياب)</button><button class="btn grow" data-act="pdfDisc">${IC.pdf} كشف المنضبطات</button></div>
     <button class="btn" data-act="xlsxAtt">${IC.file} تصدير Excel للفترة</button>
     <button class="btn" data-act="pdfAttRep">${IC.pdf} تقرير الحضور والغياب (PDF)</button>
     <div class="sec-title"><h2>كثيرات الغياب</h2><span class="count warn">${al} أيام فأكثر</span></div>
@@ -2073,6 +2073,7 @@ const ACT = {
   openAttCls: el => { attDraft = null; go({v:'attcls', id:el.dataset.id}); },
   dashCls: el => { attDate = todayISO(); attDraft = null; openIn('att', {v:'attcls', id:el.dataset.id}); },
   dashWeek: () => { wk = {start:weekStartOf(todayISO()), only3:false}; openIn('att', {v:'week'}); },
+  monthForm: () => { rp = rpPreset('month'); return pdfFrequent(); },
   dashMonth: () => { rpMode = 'att'; rp = rpPreset('month'); openIn('att', {v:'report'}); },
   hpick: el => { const i = el.parentElement.querySelector('input'); if (i) hpOpen(i); },
   hpPrev: () => { hp.view = hp.prev; hpRender(); }, hpNext: () => { hp.view = hp.next; hpRender(); },
