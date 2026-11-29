@@ -819,7 +819,7 @@ function vStudent(top) {
       <div class="hstats"><div class="hstat"><b>${ex.length}</b><span>عذر</span></div><div class="hstat"><b>${d}</b><span>يوم بعذر</span></div><div class="hstat"><b>${m}</b><span>غياب هذا الشهر</span></div></div></section>
     ${ex.length && d >= al ? `<div class="notice">تجاوزت الطالبة حد التنبيه: ${dayWord(d)} غياب بعذر (الحد ${al}).</div>` : ''}
     <div class="srows"><div class="inforow"><span class="lbl"><small>السجل المدني</small>${s.nid ? `<b>${bdi(s.nid)}</b>` : '<b class="none">لم يُسجّل</b>'}</span>${s.nid ? `<button class="icon-btn" data-act="copyNid" aria-label="نسخ السجل المدني">${IC.copy || IC.file}</button>` : ''}</div>
-      <div class="inforow"><span class="lbl"><small>جوال ولي الأمر</small>${s.phone ? `<b>${bdi(s.phone)}</b>` : '<b class="none">لم يُسجّل</b>'}</span>${s.phone ? `<a class="icon-btn" href="tel:${esc(s.phone)}" aria-label="اتصال">${IC.phone}</a><a class="icon-btn" href="https://wa.me/${esc(waNum(s.phone))}?text=${msg}" target="_blank" rel="noopener" aria-label="واتساب">${IC.share}</a>` : `<button class="btn small" data-act="renameStudent">${IC.plus} إضافة</button>`}</div></div>
+      ${s.phone || s.phone2 ? [['جوال الأب', s.phone], ['جوال الأم', s.phone2]].filter(q => q[1]).map(([l, ph]) => `<div class="inforow"><span class="lbl"><small>${l}</small><b>${bdi(ph)}</b></span><a class="icon-btn" href="tel:${esc(ph)}" aria-label="اتصال ب${l}">${IC.phone}</a><a class="icon-btn" href="https://wa.me/${esc(waNum(ph))}?text=${msg}" target="_blank" rel="noopener" aria-label="واتساب ${l}">${IC.share}</a></div>`).join('') : `<div class="inforow"><span class="lbl"><small>جوال ولي الأمر</small><b class="none">لم يُسجّل</b></span><button class="btn small" data-act="renameStudent">${IC.plus} إضافة</button></div>`}</div>
     <button class="btn primary" data-act="newExcuse">${IC.plus} عذر جديد</button>
     <button class="btn" data-act="batchExcuse">${IC.img} عدة أعذار دفعة واحدة</button>
     <div class="sec-h"><h3>الأعذار${ex.length ? ' (' + ex.length + ')' : ''}</h3>${ex.length ? `<button class="btn small" data-act="pdfStudent">${IC.pdf} طباعة PDF</button>` : ''}</div>
@@ -985,7 +985,7 @@ async function vSettings() {
     <p class="sub">النسخة ملف واحد مشفّر يحوي الفصول والطالبات والأعذار والصور، ويُفتح برمز الدخول المستخدم وقت حفظه. أرسليها لنفسك في واتساب أو احفظيها في Google Drive.</p>
     <div class="actions"><button class="btn primary grow" data-act="backup">${IC.cloud} حفظ أو مشاركة نسخة</button>
     <label class="btn grow"><input class="vh" id="restoreFile" type="file" accept=".json,application/json">${IC.file} استعادة من ملف</label></div>
-    <label class="btn"><input class="vh" id="importFile" type="file" accept=".json,application/json">${IC.plus} استيراد أعذار من ملف (يضيف بدون حذف)</label></section>
+    <label class="btn"><input class="vh" id="importFile" type="file" accept=".json,application/json">${IC.plus} استيراد من ملف: أعذار أو أرقام أولياء الأمور (يضيف بدون حذف)</label></section>
     <section class="group"><h2>${IC.db} حالة التخزين</h2>
     <div class="list"><div class="kv"><span>مكان الحفظ</span><span>${idb ? 'داخل هذا الجهاز فقط' : 'مؤقت — يزول عند الإغلاق'}</span></div>
     <div class="kv"><span>الفصول</span><span>${S.classes.length}</span></div><div class="kv"><span>الطالبات</span><span>${S.students.length}</span></div>
@@ -1000,8 +1000,8 @@ async function vSettings() {
 }
 
 /* ---------- النماذج ---------- */
-function nameForm(title, label, value, act, nid, phone) {
-  openModal(sheetHead(title) + `<form id="nameForm" data-kind="${act}"><label class="field">${esc(label)}<input id="nameInput" value="${esc(value)}" required maxlength="80" autocomplete="off"></label>${nid != null ? `<label class="field">رقم السجل المدني<input id="nidInput" value="${esc(nid)}" maxlength="24" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="مثال: 1123456789"></label><label class="field">جوال ولي الأمر<input id="phoneInput" type="tel" value="${esc(phone || '')}" maxlength="15" inputmode="tel" dir="ltr" autocomplete="off" placeholder="05XXXXXXXX"></label>` : ''}<button class="btn primary" type="submit">حفظ</button></form>`);
+function nameForm(title, label, value, act, nid, phone, phone2) {
+  openModal(sheetHead(title) + `<form id="nameForm" data-kind="${act}"><label class="field">${esc(label)}<input id="nameInput" value="${esc(value)}" required maxlength="80" autocomplete="off"></label>${nid != null ? `<label class="field">رقم السجل المدني<input id="nidInput" value="${esc(nid)}" maxlength="24" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="مثال: 1123456789"></label><label class="field">جوال الأب<input id="phoneInput" type="tel" value="${esc(phone || '')}" maxlength="15" inputmode="tel" dir="ltr" autocomplete="off" placeholder="05XXXXXXXX"></label><label class="field">جوال الأم<input id="phone2Input" type="tel" value="${esc(phone2 || '')}" maxlength="15" inputmode="tel" dir="ltr" autocomplete="off" placeholder="05XXXXXXXX"></label>` : ''}<button class="btn primary" type="submit">حفظ</button></form>`);
   setTimeout(() => { const i = $('#nameInput'); if (i) i.focus(); }, 50);
 }
 function bulkForm() {
@@ -1323,10 +1323,10 @@ async function pdfOfficial(date) {
           txt((idx + 1) + ')', xs[4] - 8, by, '20px ' + BF, 'right');
           if (!rec && idx === 0) { txt('لم يُحضَّر', xs[4] - 42, by, '19px ' + BF, 'right', '#888'); continue; }
           if (!s) continue;
-          x.font = '600 19px ' + BF; txt(fit(x, s.name, COLS[4][1] - 50), xs[4] - 40, by, '600 19px ' + BF, 'right');
+          let nf = 19; x.font = '600 19px ' + BF; while (nf > 15 && x.measureText(s.name).width > COLS[4][1] - 50) { nf--; x.font = '600 ' + nf + 'px ' + BF; } txt(fit(x, s.name, COLS[4][1] - 50), xs[4] - 40, by, '600 ' + nf + 'px ' + BF, 'right');
           const rr = effReason(s.id, date, rec.absent[s.id].reason);
           check(cx(rr === 'none' ? 6 : 5), ry + RH / 2);
-          if (s.phone) txt(s.phone, cx(7), by, '19px ' + BF);
+          if (s.phone && s.phone2) { txt(s.phone, cx(7), ry + 19, '16px ' + BF); txt(s.phone2, cx(7), ry + 38, '16px ' + BF); } else if (s.phone || s.phone2) txt(s.phone || s.phone2, cx(7), by, '19px ' + BF);
           if (rr !== 'none') { x.font = '18px ' + BF; txt(fit(x, absName(rr), COLS[10][1] - 10), cx(10), by, '18px ' + BF); }
         }
         y = top + bh; i += k;
@@ -1347,7 +1347,7 @@ async function pdfDaily() {
     if (!r.rec) { y = await d.note(y, 'لم يُحضَّر هذا الفصل'); continue; }
     const ids = Object.keys(r.rec.absent || {}), absent = r.st.filter(s => ids.includes(s.id)); reg += r.st.length; abs += absent.length;
     y = await d.note(y - 20, 'المسجلات: ' + r.st.length + '   ·   الحضور: ' + (r.st.length - absent.length) + '   ·   الغياب: ' + absent.length);
-    const rows = absent.length ? absent.map((s, i) => { const rr = effReason(s.id, date, r.rec.absent[s.id].reason); return [String(i + 1), {t:s.name, b:true}, rr === 'none' ? 'بدون عذر' : 'بعذر', rr === 'none' ? '—' : absName(rr), s.phone || '', '', '']; }) : [['', 'لا يوجد غياب', '', '', '', '', '']];
+    const rows = absent.length ? absent.map((s, i) => { const rr = effReason(s.id, date, r.rec.absent[s.id].reason); return [String(i + 1), {t:s.name, b:true}, rr === 'none' ? 'بدون عذر' : 'بعذر', rr === 'none' ? '—' : absName(rr), s.phone || s.phone2 || '', '', '']; }) : [['', 'لا يوجد غياب', '', '', '', '', '']];
     y = await d.table(y, ['م', 'اسم الطالبة', 'نوع الغياب', 'سبب الغياب', 'رقم الهاتف', 'الزمن', 'المجيب'], [50, 330, 120, 180, 180, 100], rows);
     y += 10;
   }
@@ -1421,6 +1421,17 @@ async function backup() {
 }
 /* استيراد أعذار جاهزة (ملف يُجهَّز من صور الأعذار الورقية): يضيف إلى الموجود ولا يحذف شيئاً */
 let importData = null;
+const cleanPhone = p => { let d = toLatin(String(p || '')).replace(/\D/g, ''); if (d.startsWith('00966')) d = d.slice(5); else if (d.startsWith('966')) d = d.slice(3); if (d.length === 9 && d.startsWith('5')) d = '0' + d; return d; };
+function readPhones(d) {
+  const okp = v => cleanPhone(v).length >= 9 ? cleanPhone(v) : '';
+  const items = d.items.filter(it => it && (okp(it.phone) || okp(it.phone2))), m = items.map(it => ({it, s:matchStudent(it), ph:okp(it.phone), ph2:okp(it.phone2)}));
+  const ok = m.filter(o => o.s), miss = m.filter(o => !o.s), chg = ok.filter(o => (o.ph && o.s.phone && o.s.phone !== o.ph) || (o.ph2 && o.s.phone2 && o.s.phone2 !== o.ph2));
+  confirmBox('استيراد أرقام أولياء الأمور', `الملف فيه أرقام ${items.length} طالبة. تعرّفت على ${ok.length} منهن` + (chg.length ? `، منهن ${chg.length} عندها رقم سابق سيُستبدل` : '') + '.' + (miss.length ? ` (${miss.length} رقم لم تُعرف صاحبته)` : ''), 'إضافة الأرقام', async () => {
+    let n = 0; for (const o of ok) { if (o.ph) o.s.phone = o.ph; if (o.ph2) o.s.phone2 = o.ph2; await db.put('students', o.s); n++; }
+    render();
+    openModal(sheetHead('اكتملت الإضافة') + `<div class="list"><div class="kv"><span>أُضيف رقم</span><span>${n} طالبة</span></div><div class="kv"><span>لم تُعرف صاحبته</span><span>${miss.length}</span></div></div>` + (miss.length ? `<p class="sub">هذه الأرقام لم تُضف لأن الاسم لا يطابق أي طالبة. أضيفيها من «تعديل البيانات» في ملف الطالبة:</p><div class="list">${miss.map(o => `<div class="kv"><span>${esc(o.it.name || '')}</span><span>${bdi(o.ph || o.ph2)}</span></div>`).join('')}</div>` : '') + '<p class="sub">احذفي ملف الأرقام من الجوال بعد التأكد، لأنه غير مشفّر.</p><button class="btn primary" data-act="close">تم</button>');
+  });
+}
 function matchStudent(it) {
   const nid = cleanNid(it.nid || '');
   if (nid) { const s = S.students.find(x => x.nid && x.nid === nid); if (s) return s; }
@@ -1430,6 +1441,7 @@ function matchStudent(it) {
 async function readImport(file) {
   try {
     const d = JSON.parse(await file.text());
+    if (d && d.app === 'excuses-register' && d.kind === 'phones-import' && Array.isArray(d.items)) return readPhones(d);
     if (!d || d.app !== 'excuses-register' || d.kind !== 'excuses-import' || !Array.isArray(d.items)) throw 0;
     importData = d;
     const items = d.items.filter(it => it && it.id && it.date), have = new Set(S.excuses.map(e => e.id));
@@ -1504,7 +1516,7 @@ const ACT = {
   addClass: () => nameForm('فصل جديد', 'اسم الفصل (مثال: ثاني ثانوي / 3)', '', 'addClass'),
   copyNid: async () => { const s = stu(topId()); try { await navigator.clipboard.writeText(s.nid); toast('نُسخ السجل المدني'); } catch (e) { toast(s.nid); } },
   renameClass: () => nameForm('تعديل اسم الفصل', 'اسم الفصل', cls(topId()).name, 'renameClass'),
-  renameStudent: () => { const s = stu(topId()); nameForm('تعديل بيانات الطالبة', 'اسم الطالبة', s.name, 'renameStudent', s.nid || '', s.phone || ''); },
+  renameStudent: () => { const s = stu(topId()); nameForm('تعديل بيانات الطالبة', 'اسم الطالبة', s.name, 'renameStudent', s.nid || '', s.phone || '', s.phone2 || ''); },
   bulk: bulkForm,
   quickExcuse: () => { openModal(sheetHead('تسجيل عذر جديد') + '<label class="field">اكتبي اسم الطالبة ثم اختاريها<input id="qs" type="search" autocomplete="off" placeholder="أول حروف الاسم"></label><div id="qsList"></div>'); qsList(); },
   pickStudent: el => { const s = stu(el.dataset.id); if (!s) return; closeModal(); nav = [{v:'home'}, {v:'cls', id:s.classId}, {v:'stu', id:s.id}]; render(); excuseForm(null); },
@@ -1663,7 +1675,7 @@ document.addEventListener('submit', async e => {
     } else if (f.id === 'nameForm') {
       const v = $('#nameInput').value.replace(/\s+/g, ' ').trim(), kind = f.dataset.kind; if (!v) return;
       if (kind === 'addClass') { const c = {id:'c' + uid(), name:v, created:Date.now()}; await db.put('classes', c); S.classes.push(c); closeModal(); go({v:'cls', id:c.id}); return; }
-      const o = kind === 'renameClass' ? cls(topId()) : stu(topId()); o.name = v; if (kind === 'renameStudent' && $('#nidInput')) { const raw = $('#nidInput').value.trim(), nid = cleanNid(raw); if (raw && !nid) return toast('رقم السجل المدني غير صحيح'); o.nid = nid; const ph = toLatin($('#phoneInput').value).replace(/[^0-9+]/g, ''); if (ph && ph.replace(/\D/g, '').length < 9) return toast('رقم الجوال غير صحيح'); o.phone = ph; } await db.put(kind === 'renameClass' ? 'classes' : 'students', o); closeModal(); render();
+      const o = kind === 'renameClass' ? cls(topId()) : stu(topId()); o.name = v; if (kind === 'renameStudent' && $('#nidInput')) { const raw = $('#nidInput').value.trim(), nid = cleanNid(raw); if (raw && !nid) return toast('رقم السجل المدني غير صحيح'); o.nid = nid; const ph = toLatin($('#phoneInput').value).replace(/[^0-9+]/g, ''); if (ph && ph.replace(/\D/g, '').length < 9) return toast('رقم جوال الأب غير صحيح'); const ph2 = $('#phone2Input') ? toLatin($('#phone2Input').value).replace(/[^0-9+]/g, '') : (o.phone2 || ''); if (ph2 && ph2.replace(/\D/g, '').length < 9) return toast('رقم جوال الأم غير صحيح'); o.phone = ph; o.phone2 = ph2; } await db.put(kind === 'renameClass' ? 'classes' : 'students', o); closeModal(); render();
     } else if (f.id === 'bulkForm') {
       const cid = topId(), have = new Map(stuOf(cid).map(s => [norm(s.name), s])); let added = 0, upd = 0;
       for (const r of bulkEntries()) {
