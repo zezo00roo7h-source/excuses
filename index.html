@@ -7,6 +7,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600&display=swap">
 <style>
@@ -671,13 +673,14 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
   <div id="toast" role="status" hidden></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (() => {
 'use strict';
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP_VERSION = '4.0.0', APP_BUILD = '2026-11-29';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -757,12 +760,26 @@ function openDB() {
     } catch (e) { res(null); }
   });
 }
+/* الكتابة لا تُعتبر ناجحة إلا بعد أن تُثبَّت فعلاً على قرص الجهاز (وليس عند وضعها في الطابور) */
+const wtx = s => { try { return idb.transaction(s, 'readwrite', {durability:'strict'}); } catch (e) { return idb.transaction(s, 'readwrite'); } };
+const committed = (t, r) => new Promise((res, rej) => { t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted')); });
+const wr = (s, fn) => { const t = wtx(s); let r; try { r = fn(t.objectStore(s)); } catch (e) { try { t.abort(); } catch (x) {} return Promise.reject(e); } return committed(t, r); };
 const raw = {
-  put: (s, v) => idb ? rq(idb.transaction(s, 'readwrite').objectStore(s).put(v)) : Promise.resolve(mem[s].set(v.id, v)),
+  put: (s, v) => idb ? wr(s, o => o.put(v)) : Promise.resolve(mem[s].set(v.id, v)),
   get: (s, id) => idb ? rq(idb.transaction(s).objectStore(s).get(id)) : Promise.resolve(mem[s].get(id)),
   all: s => idb ? rq(idb.transaction(s).objectStore(s).getAll()) : Promise.resolve([...mem[s].values()]),
-  del: (s, id) => idb ? rq(idb.transaction(s, 'readwrite').objectStore(s).delete(id)) : Promise.resolve(mem[s].delete(id)),
-  clear: s => idb ? rq(idb.transaction(s, 'readwrite').objectStore(s).clear()) : Promise.resolve(mem[s].clear())
+  del: (s, id) => idb ? wr(s, o => o.delete(id)) : Promise.resolve(mem[s].delete(id)),
+  clear: s => idb ? wr(s, o => o.clear()) : Promise.resolve(mem[s].clear()),
+  keys: s => idb ? rq(idb.transaction(s).objectStore(s).getAllKeys()) : Promise.resolve([...mem[s].keys()]),
+  getMany: (s, ids) => idb ? new Promise((res, rej) => { const t = idb.transaction(s), o = t.objectStore(s), out = new Array(ids.length); ids.forEach((id, i) => { o.get(id).onsuccess = ev => { out[i] = ev.target.result; }; }); t.oncomplete = () => res(out); t.onerror = () => rej(t.error); }) : Promise.resolve(ids.map(id => mem[s].get(id))),
+  /* كتابة ذرية: كل العمليات تنجح معاً أو لا يتغير شيء (لو انقطع التطبيق في المنتصف) */
+  tx: (stores, fn) => new Promise((res, rej) => {
+    if (!idb) { fn({put:(s, v) => mem[s].set(v.id, v), clear:s => mem[s].clear(), del:(s, id) => mem[s].delete(id)}); return res(); }
+    let t; try { t = wtx(stores); } catch (e) { return rej(e); }
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted'));
+    try { fn({put:(s, v) => t.objectStore(s).put(v), clear:s => t.objectStore(s).clear(), del:(s, id) => t.objectStore(s).delete(id)}); }
+    catch (e) { try { t.abort(); } catch (x) {} rej(e); }
+  })
 };
 /* التشفير: مفتاح بيانات عشوائي AES-GCM، يُقفل بمفتاح مشتق من رمز الدخول (PBKDF2). الرمز نفسه لا يُحفظ. */
 let DK = null; const ENC = ['classes','students','excuses','images','att'], ITER = 250000;
@@ -785,6 +802,18 @@ async function openKey(pin, rec) {
 }
 async function enc(v) { const iv = crypto.getRandomValues(new Uint8Array(12)); return {id:v.id, iv, ct:new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, DK, new TextEncoder().encode(JSON.stringify(v))))}; }
 async function dec(r) { if (!r || !r.ct) return r; return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:r.iv}, DK, r.ct))); }
+async function decWith(key, r) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:r.iv}, key, r.ct))); }
+async function encWith(key, v) { const iv = crypto.getRandomValues(new Uint8Array(12)); return {id:v.id, iv, ct:new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(v))))}; }
+/* المرور على مخزن كامل على دفعات صغيرة حتى لا تُحمَّل كل الصور في الذاكرة مرة واحدة */
+async function eachRec(s, fn, step) { const ids = await raw.keys(s); for (let i = 0; i < ids.length; i += (step || 40)) for (const r of await raw.getMany(s, ids.slice(i, i + (step || 40)))) if (r) await fn(r); }
+async function sha256hex(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+/* رموز يسهل تخمينها: تكرار، تسلسل، أنماط شائعة */
+function weakPin(p) {
+  if (/^(.)\1+$/.test(p)) return true;
+  const d = p.split('').map(Number); if (d.every(n => !isNaN(n))) { const up = d.every((n, i) => !i || n === (d[i - 1] + 1) % 10), dn = d.every((n, i) => !i || n === (d[i - 1] + 9) % 10); if (up || dn) return true; }
+  if (/^(..)\1+$/.test(p) || /^(...)\1+$/.test(p)) return true;
+  return ['123321','112233','111222','159753','147258','123654','654123','102030','100200'].includes(p);
+}
 const isEnc = s => ENC.includes(s);
 const db = {
   put: async (s, v) => raw.put(s, isEnc(s) ? await enc(v) : v),
@@ -833,12 +862,19 @@ let fmtW = null; try { fmtW = new Intl.DateTimeFormat('ar-SA', {weekday:'long'})
 const dayName = iso => { try { return fmtW.format(new Date(iso + 'T12:00:00')); } catch (e) { return ''; } };
 const waNum = p => { const d = String(p).replace(/\D/g, ''); return d.startsWith('05') ? '966' + d.slice(1) : d.startsWith('5') && d.length === 9 ? '966' + d : d; };
 const bothSchools = () => [S.school.school, S.school.school2].filter(Boolean).join(' و');
+function attRoster(a) {
+  if (Array.isArray(a.roster)) return a.roster.map(stu).filter(Boolean);
+  const cur = stuOf(a.classId), ids = new Set(cur.map(x => x.id));
+  return cur.concat(Object.keys(a.absent || {}).filter(id => !ids.has(id)).map(stu).filter(Boolean));
+}
 function attData(from, to) {
   const recs = S.att.filter(a => (!from || a.date >= from) && (!to || a.date <= to));
   const per = new Map(), byClass = new Map(S.classes.map(c => [c.id, {c, recs:0, possible:0, abs:0, ex:0}]));
   let possible = 0, absTot = 0, exTot = 0; const reasons = {};
   for (const a of recs) {
-    const bc = byClass.get(a.classId); if (!bc) continue; const st = stuOf(a.classId);
+    const bc = byClass.get(a.classId); if (!bc) continue;
+    /* من كانت في الفصل يوم التحضير: القائمة المحفوظة مع التحضير إن وُجدت، وإلا الفصل الحالي + كل غائبة مسجلة فيه (ولو نُقلت لاحقاً) */
+    const st = attRoster(a);
     bc.recs++; bc.possible += st.length; possible += st.length;
     for (const s of st) {
       const o = per.get(s.id) || {s, rec:0, ex:0, unex:0, reasons:{}}; o.rec++;
@@ -909,7 +945,7 @@ window.addEventListener('popstate', () => {
   else if (unlocked) toast('اضغطي رجوع مرة أخرى للخروج');
 });
 const TABROOT = {home:'home', att:'att', exc:'exc', studs:'studs', settings:'settings'};
-const tabOfView = top => top.tab || ({report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
+const tabOfView = top => top.tab || ({diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
 let curTab = 'home'; const stacks = {};
 function tabTo(t, fresh) {
   armBack(); nav[nav.length - 1].y = window.scrollY;
@@ -932,7 +968,7 @@ async function renderLock() {
   DK = null;
   if (!hasCrypto) { $('#view').innerHTML = '<div class="lock"><div class="notice">هذا المتصفح لا يدعم التخزين المشفّر. افتحي التطبيق من متصفح Chrome محدّث.</div></div>'; return; }
   const pin = (await raw.get('meta', 'key')) || (await raw.get('meta', 'pin'));
-  const mark = '<div class="mark">' + IC.shield + '</div>';
+  const mark = '<div class="mark">' + IC.shield + '</div>' + (idb ? '' : '<div class="notice">هذا المتصفح منع التخزين الدائم (قد يكون وضع التصفح الخفي). أي بيانات تُدخل الآن تزول عند إغلاق الصفحة. افتحي التطبيق من Chrome العادي.</div>');
   $('#view').innerHTML = pin
     ? `<form class="lock" id="unlockForm">${mark}<div class="head"><h2>سجل أعذار الطالبات</h2><p class="sub">أدخلي رمز الدخول لفتح السجل.</p></div>
         <label class="field">رمز الدخول<input id="pin1" type="password" inputmode="numeric" autocomplete="off" required></label>
@@ -1047,7 +1083,7 @@ function render() {
   if (nav.length === 1) curTab = 'home'; else if (nav[1].tab) curTab = nav[1].tab; else { curTab = tabOfView(nav[1]); nav[1].tab = curTab; }
   const tab = curTab;
   document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
+  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
 }
 const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const TOOLS = [['openAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
@@ -1393,7 +1429,7 @@ function saveDraftSoon() { clearTimeout(draftT); draftT = setTimeout(flushDraft,
 async function flushDraft() { clearTimeout(draftT); if (!attDraft || !attDraft.dirty) return; const d = {id:draftId(attDraft.date, attDraft.cid), kind:'draft', date:attDraft.date, classId:attDraft.cid, absent:JSON.parse(JSON.stringify(attDraft.absent)), at:Date.now()}; try { await db.put('att', d); S.drafts = S.drafts.filter(x => x.id !== d.id).concat(d); } catch (e) {} }
 async function commitAtt() {
   clearTimeout(draftT);
-  const rec = {id:attId(attDraft.date, attDraft.cid), date:attDraft.date, classId:attDraft.cid, absent:attDraft.absent, takenAt:Date.now()};
+  const rec = {id:attId(attDraft.date, attDraft.cid), date:attDraft.date, classId:attDraft.cid, absent:attDraft.absent, roster:stuOf(attDraft.cid).map(x => x.id), takenAt:Date.now()};
   try { await db.put('att', rec); } catch (e) { toast('تعذر حفظ التحضير. المسودة باقية، أعيدي المحاولة'); return null; }
   S.att = S.att.filter(a => a.id !== rec.id).concat(rec);
   const did = draftId(rec.date, rec.classId); try { await db.del('att', did); } catch (e) {} S.drafts = S.drafts.filter(d => d.id !== did);
@@ -1493,13 +1529,74 @@ function rpBody() {
     <h2>حسب الفصل</h2><div class="list">${D.classes.map(r => `<button class="item" data-act="openClass" data-id="${r.c.id}"><span class="txt"><span class="name">${esc(r.c.name)}</span><span class="sub">${dayWord(r.d)} غياب</span></span><span class="count ${r.n ? 'has' : ''}">${r.n} عذر</span>${IC.chev}</button>`).join('')}</div>
     <h2>الأكثر غياباً</h2><div class="list">${D.students.slice(0, 10).map(rpStu).join('')}</div>`;
 }
+/* ---------- التشخيص وسلامة البيانات (قراءة فقط) ---------- */
+let diagRes = null;
+async function integrityCheck() {
+  const t0 = performance.now(), R = {bad:{}, total:0, issues:[]}, P = {};
+  for (const s of ENC) { R.bad[s] = 0; P[s] = []; await eachRec(s, async r => { R.total++; try { const v = r.ct ? await dec(r) : r; if (!v || v.id !== r.id) throw 0; P[s].push(s === 'images' ? {id:v.id} : v); } catch (e) { R.bad[s]++; } }, s === 'images' ? 20 : 400); }
+  const C = new Set(P.classes.map(c => c.id)), St = new Set(P.students.map(x => x.id)), Im = new Set(P.images.map(x => x.id)), used = new Set();
+  const ex = P.excuses, att = P.att.filter(a => !a.kind);
+  const add = (n, t) => { if (n) R.issues.push([n, t]); };
+  add(P.students.filter(x => !C.has(x.classId)).length, 'طالبة مرتبطة بفصل غير موجود');
+  add(ex.filter(e => !St.has(e.studentId)).length, 'عذر مرتبط بطالبة غير موجودة');
+  let missImg = 0; ex.forEach(e => photosOf(e).forEach(p => { used.add(p.id); if (!Im.has(p.id)) missImg++; }));
+  add(missImg, 'صورة عذر مفقودة');
+  add(P.images.filter(i => !used.has(i.id)).length, 'صورة محفوظة لا يتبعها عذر (تشغل مساحة فقط)');
+  add(att.filter(a => !C.has(a.classId)).length, 'تحضير لفصل محذوف');
+  add(att.filter(a => !/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')).length, 'تحضير بتاريخ غير صالح');
+  add(ex.filter(e => !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') || (e.dateTo && e.dateTo < e.date)).length, 'عذر بتاريخ غير صالح');
+  let ghost = 0; att.forEach(a => Object.keys(a.absent || {}).forEach(id => { if (!St.has(id)) ghost++; })); add(ghost, 'غياب مسجل لطالبة حُذفت لاحقاً (لا يؤثر على الكشوف)');
+  const dup = P.students.length - new Set(P.students.map(x => x.classId + '|' + norm(x.name))).size; add(dup, 'اسم مكرر داخل نفس الفصل');
+  R.ms = Math.round(performance.now() - t0); R.at = Date.now(); R.counts = Object.fromEntries(ENC.map(s => [s, P[s].length]));
+  return R;
+}
+async function vDiag() {
+  $('#barTitle').textContent = 'التشخيص';
+  let est = null, pers = null, k = null;
+  try { est = await navigator.storage.estimate(); } catch (e) {}
+  try { pers = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) {}
+  try { k = await raw.get('meta', 'key'); } catch (e) {}
+  if (nav[nav.length - 1].v !== 'diag') return;
+  const mb = n => (n / 1048576).toFixed(n > 1048576 * 100 ? 0 : 1) + ' م.ب';
+  const lb = S.lastBackup, age = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  const kv = (a, b, cls) => `<div class="kv"><span>${a}</span><span${cls ? ' style="color:var(--' + cls + ')"' : ''}>${b}</span></div>`;
+  const nAtt = S.att.length, nImg = S.excuses.reduce((a, e) => a + photosOf(e).length, 0);
+  let chk = '';
+  if (diagRes) {
+    const badN = ENC.reduce((a, s) => a + diagRes.bad[s], 0);
+    chk = `<div class="${badN || diagRes.issues.length ? 'notice' : 'okline'}">${badN ? 'يوجد ' + badN + ' سجل لا يمكن فك تشفيره' : 'كل السجلات (' + diagRes.total + ') تُفتح سليمة'} · مدة الفحص ${(diagRes.ms / 1000).toFixed(1)} ث</div>` +
+      (diagRes.issues.length ? `<div class="list">${diagRes.issues.map(([n, t]) => kv(esc(t), n, 'warn-ink')).join('')}</div><p class="sub">هذه ملاحظات للعلم، والفحص لا يحذف أو يعدّل أي شيء.</p>` : '<p class="sub">لا توجد روابط مكسورة بين الفصول والطالبات والأعذار والصور والتحضير.</p>');
+  }
+  $('#view').innerHTML = `<section class="group"><h2>${IC.shield} التطبيق</h2><div class="list">
+    ${kv('الإصدار', esc(APP_VERSION) + ' · ' + esc(APP_BUILD))}
+    ${kv('طريقة التشغيل', standalone ? 'تطبيق مثبّت' : 'من المتصفح')}
+    ${kv('الاتصال', navigator.onLine ? 'متصل' : 'بدون إنترنت')}</div></section>
+    <section class="group"><h2>${IC.db} التخزين</h2><div class="list">
+    ${kv('مكان الحفظ', idb ? 'قاعدة بيانات داخل الجهاز' : 'مؤقت — يزول عند الإغلاق', idb ? '' : 'danger')}
+    ${kv('الحماية من الحذف التلقائي', pers === true ? 'مفعّلة' : pers === false ? 'غير مفعّلة' : 'غير معروف', pers === true ? 'ok' : 'warn-ink')}
+    ${est && est.usage != null ? kv('المساحة المستخدمة', mb(est.usage) + (est.quota ? ' من ' + mb(est.quota) + ' متاحة للتطبيق' : '')) : ''}
+    ${kv('الفصول / الطالبات', S.classes.length + ' / ' + S.students.length)}
+    ${kv('الأعذار / الصور', S.excuses.length + ' / ' + nImg)}
+    ${kv('أيام تحضير مسجلة (فصل/يوم)', nAtt)}</div>
+    ${pers === false ? '<p class="sub">الحماية من الحذف التلقائي يقررها المتصفح؛ تثبيت التطبيق على الشاشة الرئيسية واستخدامه بانتظام يرفع فرص تفعيلها. النسخة الاحتياطية تبقى الضمان الحقيقي.</p>' : ''}</section>
+    <section class="group"><h2>${IC.cloud} النسخ الاحتياطي</h2><div class="list">
+    ${kv('آخر نسخة', lb ? esc(hijri(isoOf(new Date(lb)))) + (age ? ' · قبل ' + dayWord(age) : ' · اليوم') : 'لم تُحفظ بعد', !lb || age > 7 ? 'danger' : 'ok')}</div>
+    <div class="actions"><button class="btn primary grow" data-act="backup">${IC.cloud} حفظ نسخة الآن</button><label class="btn grow"><input class="vh" id="verifyFile" type="file" accept=".json,application/json">${IC.file} فحص ملف نسخة</label></div></section>
+    <section class="group"><h2>${IC.lock} التشفير</h2><div class="list">
+    ${kv('خوارزمية البيانات', 'AES-GCM 256 بت')}
+    ${kv('اشتقاق المفتاح من الرمز', k ? 'PBKDF2-SHA256 · ' + Number(k.iter).toLocaleString('en') + ' تكرار' : '—')}</div>
+    <p class="sub">قوة الحماية تعتمد على الرمز: الرمز من 6 أرقام يكفي لحماية الجوال المقفل، لكنه ضعيف لو تسرّب ملف النسخة الاحتياطية نفسه. لا ترسلي ملف النسخة لأحد.</p></section>
+    <section class="group"><h2>${IC.check || IC.shield} سلامة البيانات</h2><p class="sub">يفك تشفير كل سجل ويتأكد من الروابط بين البيانات، بدون تعديل أي شيء.</p>${chk}
+    <button class="btn" id="chkBtn" data-act="runCheck">${diagRes ? 'إعادة الفحص' : 'فحص سلامة البيانات'}</button></section>`;
+}
 async function vSettings() {
   $('#barTitle').textContent = 'المزيد';
   let used = '';
   try { const e = await navigator.storage.estimate(); if (e && e.usage != null) used = (e.usage / 1048576).toFixed(1) + ' م.ب'; } catch (e) {}
   if (nav[nav.length - 1].v !== 'settings') return;
   const sc = S.school;
-  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
+  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
     <section class="group"><h2>${IC.school} بيانات المدرسة</h2>
     <p class="sub">تظهر في الرئيسية وفي رأس كل ورقة مطبوعة وخانة التوقيع.</p>
     <form id="schoolForm" style="display:flex;flex-direction:column;gap:12px">
@@ -1959,11 +2056,25 @@ async function reportPDF() {
 }
 async function backup() {
   toast('جارٍ تجهيز النسخة…');
-  const k = await raw.get('meta', 'key'), pack = r => r && r.ct ? {id:r.id, iv:b64(r.iv), ct:b64(r.ct)} : r;
-  const data = {app:'excuses-register', version:2, exportedAt:new Date().toISOString(), key:{salt:b64(k.salt), iv:b64(k.iv), wrapped:b64(k.wrapped), iter:k.iter}};
-  data.school = S.school; data.prefs = S.prefs;
-  for (const s of ENC) data[s] = (await raw.all(s)).map(pack);
-  fileReady('نسخة احتياطية - سجل الأعذار ' + todayISO() + '.json', new Blob([JSON.stringify(data)], {type:'application/json'}), 'backup');
+  const k = await raw.get('meta', 'key'); if (!k || !DK) return toast('تعذر تجهيز النسخة. أعيدي فتح التطبيق ثم حاولي');
+  const head = {app:'excuses-register', version:2, format:3, appVersion:APP_VERSION, exportedAt:new Date().toISOString(), key:{salt:b64(k.salt), iv:b64(k.iv), wrapped:b64(k.wrapped), iter:k.iter}, school:S.school, prefs:S.prefs};
+  const blobs = [], counts = {}, lines = []; let parts = [], size = 0;
+  const flush = () => { if (parts.length) { blobs.push(new Blob(parts)); parts = []; size = 0; } };
+  for (const s of ENC) {
+    let n = 0; parts.push(',"' + s + '":[');
+    await eachRec(s, async r => {
+      if (!r.id) return; if (!r.ct) r = await enc(r);
+      const iv = b64(r.iv), ct = b64(r.ct), j = (n ? ',' : '') + JSON.stringify({id:r.id, iv, ct});
+      lines.push(s + '|' + r.id + '|' + iv + '|' + ct.length); parts.push(j); size += j.length; n++;
+      if (size > 4e6) flush();
+    });
+    parts.push(']'); counts[s] = n;
+  }
+  flush();
+  const mf = await enc({id:'manifest', counts, digest:await sha256hex(lines.join('\n')), at:head.exportedAt, appVersion:APP_VERSION});
+  head.counts = counts; head.manifest = {iv:b64(mf.iv), ct:b64(mf.ct)};
+  const hs = JSON.stringify(head);
+  fileReady('نسخة احتياطية - سجل الأعذار ' + todayISO() + '.json', new Blob([hs.slice(0, -1)].concat(blobs, ['}']), {type:'application/json'}), 'backup');
 }
 /* استيراد أعذار جاهزة (ملف يُجهَّز من صور الأعذار الورقية): يضيف إلى الموجود ولا يحذف شيئاً */
 let importData = null;
@@ -2016,30 +2127,126 @@ async function readImport(file) {
     });
   } catch (e) { toast('الملف ليس ملف استيراد أعذار صالحاً'); }
 }
-let restoreData = null;
-async function readRestore(file) {
-  try {
-    const d = JSON.parse(await file.text());
-    if (!d || d.app !== 'excuses-register' || !Array.isArray(d.classes) || !Array.isArray(d.students) || !Array.isArray(d.excuses)) throw 0;
-    const v2 = d.version === 2 && d.key && d.key.wrapped;
-    restoreData = d;
-    confirmBox('استعادة النسخة الاحتياطية', `الملف يحوي ${d.classes.length} فصل و${d.students.length} طالبة و${d.excuses.length} عذر. الاستعادة تستبدل كل البيانات الموجودة الآن على هذا الجهاز.` + (v2 ? ' بعدها يُفتح السجل برمز الدخول الذي كان مستخدماً وقت حفظ هذه النسخة.' : ''), 'استبدال البيانات والاستعادة', async () => {
-      const r = restoreData; restoreData = null;
-      for (const s of ENC) await raw.clear(s);
-      if (v2) {
-        for (const s of ENC) for (const v of (r[s] || [])) if (v && v.id) await raw.put(s, v.ct ? {id:v.id, iv:unb64(v.iv), ct:unb64(v.ct)} : v);
-        await raw.put('meta', {id:'key', salt:unb64(r.key.salt), iv:unb64(r.key.iv), wrapped:unb64(r.key.wrapped), iter:r.key.iter});
-        if (r.prefs && typeof r.prefs === 'object') await raw.put('meta', {id:'prefs', alertDays:parseInt(r.prefs.alertDays, 10) || 5, autoLock:r.prefs.autoLock == null ? 5 : Number(r.prefs.autoLock) || 0, theme:['light','dark'].includes(r.prefs.theme) ? r.prefs.theme : 'auto', backupDays:r.prefs.backupDays == null ? 7 : Number(r.prefs.backupDays) || 0, term:Number(r.prefs.term) || 1, termStart:/^\d{4}-\d{2}-\d{2}$/.test(r.prefs.termStart || '') ? r.prefs.termStart : ''});
-        if (r.school && typeof r.school === 'object') await raw.put('meta', {id:'school', school:String(r.school.school || ''), school2:String(r.school.school2 || ''), admin:String(r.school.admin || ''), wakila:String(r.school.wakila || ''), principal:String(r.school.principal || '')});
-        await raw.del('meta', 'pin'); await raw.put('meta', {id:'enc', done:true}); await raw.put('meta', {id:'seed', demo:false});
-        S.classes = []; S.students = []; S.excuses = []; await renderLock(); toast('تمت الاستعادة. أدخلي رمز الدخول الخاص بهذه النسخة');
-      } else {
-        for (const s of ENC) for (const v of (r[s] || [])) if (v && v.id) await db.put(s, v);
-        if (r.school && typeof r.school === 'object') await raw.put('meta', {id:'school', school:String(r.school.school || ''), school2:String(r.school.school2 || ''), admin:String(r.school.admin || ''), wakila:String(r.school.wakila || ''), principal:String(r.school.principal || '')});
-        await db.put('meta', {id:'seed', demo:false}); await loadAll(); nav = [{v:'home'}]; render(); toast('تمت الاستعادة');
+/* قراءة ملف النسخة على دفعات بدل تحميله كاملاً كنص واحد (النص الواحد في المتصفح له حد ~500 م.ب)
+   تُستخرج قيم الرأس كاملة، وسجلات المصفوفات (الفصول، الطالبات...) سجلاً سجلاً */
+async function scanBackup(file, opt) {
+  opt = opt || {}; const CH = 4 << 20, td = new TextDecoder(), head = {}, seen = new Set();
+  let depth = 0, inStr = false, esc = false, phase = 'start', key = '', kb = null, kc = 0, vb = null, vc = 0, eb = null, ec = 0, arr = null, batch = [];
+  const finishVal = (t, i) => { vb += t.slice(vc, i); try { head[key] = JSON.parse(vb); } catch (e) { head[key] = undefined; } vb = null; };
+  for (let off = 0; off < file.size || off === 0; off += CH) {
+    const buf = await file.slice(off, off + CH).arrayBuffer(), last = off + CH >= file.size, t = td.decode(buf, {stream:!last});
+    if (kb !== null) kc = 0; if (vb !== null) vc = 0; if (eb !== null) ec = 0;
+    for (let i = 0; i < t.length; i++) {
+      if (inStr) {
+        if (esc) { esc = false; continue; }
+        const q = t.indexOf('"', i), b = t.indexOf('\\', i);
+        if (b !== -1 && (q === -1 || b < q)) { i = b; esc = true; continue; }
+        if (q === -1) { i = t.length; break; }
+        i = q; inStr = false;
+        if (kb !== null) { kb += t.slice(kc, i); try { key = JSON.parse('"' + kb + '"'); } catch (e) { key = kb; } kb = null; phase = 'colon'; }
+        continue;
       }
+      const ch = t[i];
+      if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t') continue;
+      if (depth === 1 && arr === null) {
+        if (phase === 'key') { if (ch === '"') { inStr = true; kb = ''; kc = i + 1; } else if (ch === '}') { depth = 0; phase = 'end'; } continue; }
+        if (phase === 'colon') { if (ch === ':') phase = 'value'; continue; }
+        if (phase === 'value') {
+          if (ch === '[' && ENC.includes(key)) { if (opt.headerOnly) return {head, seen, stopped:true}; arr = key; seen.add(key); depth = 2; continue; }
+          vb = ''; vc = i; phase = 'val';
+          if (ch === '"') inStr = true; else if (ch === '{' || ch === '[') depth++;
+          continue;
+        }
+        if (phase === 'val') { if (ch === ',') { finishVal(t, i); phase = 'key'; } else if (ch === '}') { finishVal(t, i); depth = 0; phase = 'end'; } else if (ch === '"') inStr = true; else if (ch === '{' || ch === '[') depth++; continue; }
+        if (phase === 'comma') { if (ch === ',') phase = 'key'; else if (ch === '}') { depth = 0; phase = 'end'; } continue; }
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{' || ch === '[') {
+        if (depth === 0) { depth = 1; phase = 'key'; continue; }
+        if (arr !== null && depth === 2) { eb = ''; ec = i; }
+        depth++; continue;
+      }
+      if (ch === '}' || ch === ']') {
+        depth--;
+        if (arr !== null && depth === 2 && eb !== null) { eb += t.slice(ec, i + 1); try { batch.push(JSON.parse(eb)); } catch (e) { batch.push({bad:true}); } batch[batch.length - 1].__s = arr; eb = null; }
+        else if (arr !== null && depth === 1) { arr = null; phase = 'comma'; }
+        else if (depth === 1 && phase === 'val') { /* انتهى كائن داخل قيمة رأس، القيمة مستمرة حتى الفاصلة */ }
+        continue;
+      }
+    }
+    if (kb !== null) kb += t.slice(kc); if (vb !== null) vb += t.slice(vc); if (eb !== null) eb += t.slice(ec);
+    if (batch.length && opt.onRecords) { const b = batch; batch = []; await opt.onRecords(b); } else batch = [];
+    if (opt.prog) opt.prog(Math.min(file.size, off + CH), file.size);
+    if (file.size === 0) break;
+  }
+  return {head, seen, complete:phase === 'end'};
+}
+let restoreFile = null, restoreHead = null, restoreMode = 'restore';
+async function readRestore(file, mode) {
+  let r; try { r = await scanBackup(file, {headerOnly:true}); } catch (e) { r = null; }
+  const d = r && r.head;
+  if (!d || d.app !== 'excuses-register' || !r.stopped) return toast(d && d.app === 'excuses-register' ? 'الملف ناقص (لم يكتمل تنزيله أو نسخه)' : 'الملف ليس نسخة احتياطية صالحة لهذا التطبيق');
+  restoreFile = file; restoreHead = d; restoreMode = mode || 'restore';
+  const v2 = d.version === 2 && d.key && d.key.wrapped, when = d.exportedAt ? hijri(isoOf(new Date(d.exportedAt))) : '', n = d.counts || {}, cnt = s => n[s] == null ? '—' : n[s];
+  const info = `<div class="list"><div class="kv"><span>تاريخ النسخة</span><span>${esc(when || 'غير معروف')}</span></div><div class="kv"><span>حجم الملف</span><span>${(file.size / 1048576).toFixed(1)} م.ب</span></div><div class="kv"><span>الفصول / الطالبات</span><span>${cnt('classes')} / ${cnt('students')}</span></div><div class="kv"><span>الأعذار / الصور</span><span>${cnt('excuses')} / ${cnt('images')}</span></div></div>`;
+  const isR = restoreMode === 'restore';
+  openModal(sheetHead(isR ? 'استعادة النسخة الاحتياطية' : 'فحص ملف نسخة احتياطية') + info + `<form id="restoreForm">` +
+    (v2 ? `<label class="field">رمز الدخول الذي كان مستخدماً وقت حفظ هذه النسخة<input id="rsPin" type="password" inputmode="numeric" autocomplete="off" required></label>` : '<p class="sub">نسخة قديمة غير مشفّرة. ستُشفَّر برمزك الحالي.</p>') +
+    (isR ? '<div class="notice">قبل أي تغيير يُفحص الملف كاملاً. إن نجح الفحص تُستبدل كل البيانات الحالية على هذا الجهاز بمحتوى النسخة دفعة واحدة. إن فشل لا يتغير شيء.</div>' : '<p class="sub">الفحص يقرأ الملف ويتأكد أن كل سجل فيه سليم ويُفتح بالرمز، ولا يغيّر أي شيء على الجهاز.</p>') +
+    `<p class="err" id="rsErr"></p><button class="btn ${isR ? 'danger' : 'primary'}" type="submit" id="rsGo">${isR ? 'فحص الملف ثم الاستعادة' : 'فحص الملف'}</button></form>`);
+}
+/* فحص كامل: كل سجل يُفك ويُطابق رقمه، والبيان المشفّر يُطابق العدد والبصمة. keep=true يحتفظ بالسجلات للكتابة */
+async function verifyBackup(file, d, pin, keep, prog) {
+  const out = {ok:false, bad:0, total:0, recs:{}, key:null, manifest:'none'}, lines = [], counts = {};
+  ENC.forEach(s => { out.recs[s] = []; counts[s] = 0; });
+  const v2 = d.version === 2 && d.key && d.key.wrapped;
+  if (v2) {
+    let kr; try { kr = {salt:unb64(d.key.salt), iv:unb64(d.key.iv), wrapped:unb64(d.key.wrapped), iter:Number(d.key.iter) || ITER}; } catch (e) { out.err = 'bad'; return out; }
+    const fk = await openKey(pin, kr); if (!fk) { out.err = 'pin'; return out; }
+    out.key = fk; out.keyRec = kr;
+  } else { if (!DK) { out.err = 'nokey'; return out; } out.key = DK; }
+  const sc = await scanBackup(file, {prog, onRecords:async list => {
+    for (const v of list) {
+      const s = v.__s; delete v.__s; out.total++;
+      try {
+        if (v.bad || !v.id) throw 0;
+        if (!v.ct && !v.iv) { const r = await encWith(out.key, v); if (keep) out.recs[s].push(r); counts[s]++; continue; }
+        const r = {id:v.id, iv:unb64(v.iv), ct:unb64(v.ct)}, p = await decWith(out.key, r); if (!p || p.id !== v.id) throw 0;
+        if (keep) out.recs[s].push(r); counts[s]++; lines.push(s + '|' + v.id + '|' + v.iv + '|' + v.ct.length);
+      } catch (e) { out.bad++; }
+    }
+  }});
+  if (!sc.complete || !['classes', 'students', 'excuses'].every(s => sc.seen.has(s))) { out.err = 'incomplete'; return out; }
+  if (v2 && d.manifest && d.manifest.iv) {
+    try { const m = await decWith(out.key, {iv:unb64(d.manifest.iv), ct:unb64(d.manifest.ct)}); const sameN = ENC.every(s => (m.counts[s] || 0) === counts[s]); out.manifest = sameN && m.digest === await sha256hex(lines.join('\n')) ? 'ok' : 'mismatch'; }
+    catch (e) { out.manifest = 'mismatch'; }
+  }
+  out.counts = counts; out.ok = !out.bad && out.manifest !== 'mismatch'; return out;
+}
+async function runRestore() {
+  const d = restoreHead, file = restoreFile; if (!d || !file) return; const isR = restoreMode === 'restore';
+  const pin = $('#rsPin') ? $('#rsPin').value.trim() : '', err = t => { const e = $('#rsErr'); if (e) e.textContent = t; const b = $('#rsGo'); if (b) b.disabled = false; };
+  $('#rsGo').disabled = true; err(''); $('#rsErr').textContent = 'جارٍ فحص الملف…';
+  const v = await verifyBackup(file, d, pin, isR, (a, b) => { const e = $('#rsErr'); if (e) e.textContent = 'جارٍ فحص الملف… ' + Math.round(a / b * 100) + '%'; });
+  if (v.err === 'pin') return err('الرمز غير صحيح لهذه النسخة. لم يتغير شيء على الجهاز.');
+  if (v.err === 'incomplete') return err('الملف ناقص (لم يكتمل تنزيله أو نسخه). لم يتغير شيء على الجهاز.');
+  if (v.err) return err('تعذر قراءة مفتاح النسخة. الملف تالف، ولم يتغير شيء.');
+  if (!v.ok) return err(v.bad ? 'الملف تالف: ' + v.bad + ' سجل من ' + v.total + ' لا يمكن فتحه. لم يتغير شيء على الجهاز.' : 'محتوى الملف لا يطابق بيانه (ناقص أو معدّل). لم يتغير شيء على الجهاز.');
+  if (!isR) { restoreHead = restoreFile = null; return openModal(sheetHead('نتيجة الفحص') + `<div class="okline">الملف سليم: ${v.total} سجل كلها تُفتح بالرمز${v.manifest === 'ok' ? '، والبيان يطابق المحتوى' : ''}.</div><p class="sub">${v.manifest === 'ok' ? '' : 'هذه نسخة من إصدار أقدم بدون بيان سلامة، وقد فُحصت سجلاتها واحداً واحداً. '}يمكن الاعتماد على هذا الملف للاستعادة.</p><button class="btn" data-act="close">تم</button>`); }
+  $('#rsErr').textContent = 'جارٍ الاستعادة…';
+  const r = d, sc = r.school && typeof r.school === 'object' ? r.school : null, pf = r.prefs && typeof r.prefs === 'object' ? r.prefs : null;
+  try {
+    await raw.tx(['meta'].concat(ENC), o => {
+      for (const s of ENC) { o.clear(s); for (const x of v.recs[s]) o.put(s, x); }
+      if (v.keyRec) o.put('meta', Object.assign({id:'key'}, v.keyRec));
+      if (pf) o.put('meta', {id:'prefs', alertDays:parseInt(pf.alertDays, 10) || 5, autoLock:pf.autoLock == null ? 5 : Number(pf.autoLock) || 0, theme:['light','dark'].includes(pf.theme) ? pf.theme : 'auto', backupDays:pf.backupDays == null ? 7 : Number(pf.backupDays) || 0, term:Number(pf.term) || 1, termStart:/^\d{4}-\d{2}-\d{2}$/.test(pf.termStart || '') ? pf.termStart : '', fontScale:Number(pf.fontScale) || 1, tpl:pf.tpl && typeof pf.tpl === 'object' ? pf.tpl : undefined});
+      if (sc) o.put('meta', {id:'school', school:String(sc.school || ''), school2:String(sc.school2 || ''), admin:String(sc.admin || ''), wakila:String(sc.wakila || ''), principal:String(sc.principal || ''), gov:String(sc.gov || ''), office:String(sc.office || '')});
+      o.del('meta', 'pin'); o.put('meta', {id:'enc', done:true}); o.put('meta', {id:'seed', demo:false});
     });
-  } catch (e) { toast('الملف ليس نسخة احتياطية صالحة لهذا التطبيق'); }
+  } catch (e) { console.error(e); return err(e && e.name === 'QuotaExceededError' ? 'مساحة التخزين لا تكفي لهذه النسخة. لم يتغير شيء على الجهاز.' : 'تعذرت الاستعادة. لم يتغير شيء على الجهاز.'); }
+  restoreHead = restoreFile = null; closeModal(); DK = v.key; S.prefs = (await raw.get('meta', 'prefs')) || {}; applyTheme();
+  await enter(); toast('تمت الاستعادة والتحقق: ' + v.total + ' سجل' + (v.keyRec ? '. الرمز الآن هو رمز النسخة' : ''));
 }
 
 /* ---------- الحذف المتسلسل ---------- */
@@ -2054,7 +2261,7 @@ const ACT = {
   settings: () => tabTo('settings'),
   navHome: () => tabTo('home'),
   openStuds: () => tabTo('studs'),
-  lock: () => { S.classes = []; S.students = []; S.excuses = []; renderLock(); },
+  lock: async () => { try { await flushDraft(); } catch (e) {} S.classes = []; S.students = []; S.excuses = []; S.att = []; S.wnotes = []; S.drafts = []; S.logs = []; attDraft = null; renderLock(); },
   askReset: () => confirmBox('نسيان رمز الدخول', 'لا يمكن فتح البيانات بدون الرمز. المتاح هو مسح كل ما في هذا الجهاز والبدء من جديد، ثم استعادة نسخة احتياطية إن كنتِ تتذكرين رمزها.', 'مسح كل شيء والبدء من جديد', async () => { for (const s of STORES) await raw.clear(s); await renderLock(); }),
   openClass: el => { if (!$('#modal').hidden) closeModal(); if (curTab === 'home') openIn('studs', {v:'cls', id:el.dataset.id}); else go({v:'cls', id:el.dataset.id}); },
   openStudent: el => { if (curTab === 'home') openIn('studs', {v:'stu', id:el.dataset.id}); else go({v:'stu', id:el.dataset.id}); },
@@ -2132,6 +2339,8 @@ const ACT = {
   pdfDate: () => exportPDF('أعذار يوم ' + qd, hijri(qd), searchExcuses(), true),
   pdfReport: () => reportPDF(),
   openReport: () => openIn('settings', {v:'report'}),
+  openDiag: () => openIn('settings', {v:'diag'}),
+  runCheck: async () => { const b = $('#chkBtn'); if (b) { b.disabled = true; b.textContent = 'جارٍ الفحص…'; } diagRes = await integrityCheck(); if (nav[nav.length - 1].v === 'diag') vDiag(); },
   rpPreset: el => { rp = rpPreset(el.dataset.k); const f = $('#rpFrom'), t = $('#rpTo'); if (f) f.value = rp.from; if (t) t.value = rp.to; hlabelAll(); rpBody(); },
   rmPhoto: el => { if (!fp) return; const p = fp.list.splice(+el.dataset.i, 1)[0]; if (p && p.id) fp.removed.push(p.id); renderFormPhotos(); },
   shareExcuse: () => doShare(shareFiles, shareText),
@@ -2215,12 +2424,13 @@ document.addEventListener('change', async e => {
       const list = await readNamesFile(f);
       if (!list.length) return toast('لم نجد أسماء في الملف. الصقي الأسماء يدوياً في المربع.');
       $('#bulkText').value = list.map(r => (r.nid ? r.nid + '  ' : '') + r.name).join('\n'); $('#bulkCount').textContent = list.length + ' اسم' + (list.some(r => r.nid) ? ' مع السجل المدني' : '') + ' — راجعي القائمة ثم اضغطي إضافة';
-    } else if (t.id === 'restoreFile') await readRestore(f);
+    } else if (t.id === 'restoreFile') await readRestore(f, 'restore');
+    else if (t.id === 'verifyFile') await readRestore(f, 'verify');
     else if (t.id === 'importFile') await readImport(f);
   } catch (err) {
     console.error(err);
     if (t.id === 'bulkFile') toast('تعذرت قراءة الملف. جرّبي حفظه بصيغة CSV أو الصقي الأسماء.');
-    else if (t.id !== 'restoreFile') { if ($('#exSave')) $('#exSave').disabled = false; const st = $('#exPhStatus'); if (st) st.textContent = 'تعذرت قراءة الصورة، جرّبي صورة أخرى.'; }
+    else if (t.id !== 'restoreFile' && t.id !== 'verifyFile') { if ($('#exSave')) $('#exSave').disabled = false; const st = $('#exPhStatus'); if (st) st.textContent = 'تعذرت قراءة الصورة، جرّبي صورة أخرى.'; }
   }
   t.value = '';
 });
@@ -2238,22 +2448,28 @@ document.addEventListener('submit', async e => {
       const a = $('#pin1').value.trim(), b = $('#pin2').value.trim();
       if (a.length < 6) return $('#lockErr').textContent = 'الرمز يجب أن يكون 6 خانات على الأقل.';
       if (a !== b) return $('#lockErr').textContent = 'الرمزان غير متطابقين.';
+      if (weakPin(a)) return $('#lockErr').textContent = 'هذا الرمز سهل التخمين (تكرار أو تسلسل). اختاري رمزاً آخر.';
       DK = await newDK(); await wrapKey(a); await raw.put('meta', {id:'enc', done:true}); await enter();
     } else if (f.id === 'unlockForm') {
       const pin = $('#pin1').value.trim(), k = await raw.get('meta', 'key');
-      const bad = () => { $('#pin1').value = ''; $('#lockErr').textContent = 'رمز الدخول غير صحيح.'; };
+      const g = (await raw.get('meta', 'guard')) || {id:'guard', n:0, until:0};
+      if (g.until > Date.now()) return $('#lockErr').textContent = 'محاولات خاطئة كثيرة. انتظري ' + Math.ceil((g.until - Date.now()) / 1000) + ' ثانية ثم أعيدي المحاولة.';
+      const bad = async () => { $('#pin1').value = ''; g.n++; if (g.n >= 5) g.until = Date.now() + Math.min(300, 30 * 2 ** (g.n - 5)) * 1000; try { await raw.put('meta', g); } catch (e) {} $('#lockErr').textContent = g.n >= 5 ? 'رمز الدخول غير صحيح. انتظري ' + Math.round((g.until - Date.now()) / 1000) + ' ثانية قبل المحاولة التالية.' : 'رمز الدخول غير صحيح.'; };
       $('#lockErr').textContent = 'جارٍ الفتح…';
       if (k) { DK = await openKey(pin, k); if (!DK) return bad(); }
       else {
         const p = await raw.get('meta', 'pin'); if (await hashPin(pin, p.salt) !== p.hash) return bad();
         DK = await newDK(); await wrapKey(pin); await raw.del('meta', 'pin');
       }
+      if (g.n) { try { await raw.del('meta', 'guard'); } catch (e) {} }
       await enter();
     } else if (f.id === 'pinForm') {
       const k = await raw.get('meta', 'key'), n = $('#pinNew').value.trim();
       if (!(await openKey($('#pinOld').value.trim(), k))) return $('#pinErr').textContent = 'الرمز الحالي غير صحيح.';
       if (n.length < 6) return $('#pinErr').textContent = 'الرمز الجديد يجب أن يكون 6 خانات على الأقل.';
+      if (weakPin(n)) return $('#pinErr').textContent = 'هذا الرمز سهل التخمين (تكرار أو تسلسل). اختاري رمزاً آخر.';
       await wrapKey(n); closeModal(); toast('تم تغيير رمز الدخول');
+    } else if (f.id === 'restoreForm') { await runRestore();
     } else if (f.id === 'nameForm') {
       const v = $('#nameInput').value.replace(/\s+/g, ' ').trim(), kind = f.dataset.kind; if (!v) return;
       if (kind === 'addClass') { const c = {id:'c' + uid(), name:v, created:Date.now()}; await db.put('classes', c); S.classes.push(c); closeModal(); go({v:'cls', id:c.id}); return; }
