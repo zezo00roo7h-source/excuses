@@ -514,6 +514,127 @@ body:has(.stickybar) main.wrap{padding-bottom:calc(160px + env(safe-area-inset-b
 .stickybar .btn{white-space:nowrap;font-size:.9375rem;padding-inline:var(--s3)}
 #toast{font-size:.875rem;padding:var(--s2) var(--s4);max-width:min(92vw,420px)}
 .atog .name{font-size:.9375rem;line-height:1.45}
+/* ===== Polish v5 ===== */
+:root{--pend:#9A5200;--muted:#5E565C}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--pend:#F0B060;--muted:#B9ADB3} }
+:root[data-theme="dark"]{--pend:#F0B060;--muted:#B9ADB3}
+svg{stroke-width:1.75!important}
+.bar h1{font-size:1rem;font-weight:600;letter-spacing:0}
+main.wrap{padding-top:var(--s3);gap:var(--s3)}
+.hhead{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:0 var(--s1)}
+.hhead h2{font-size:1.375rem;font-weight:600;line-height:1.35;letter-spacing:-.005em}
+.hdt{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;font-size:.8125rem;color:var(--muted)}
+.hdt b{color:var(--accent);font-weight:600}.hdt .dot{opacity:.5}
+/* بطاقة اليوم: خط علوي رفيع بلون الهوية كلمسة وحيدة */
+.dash.dc{position:relative;overflow:hidden;border:1px solid var(--line)}
+.dash.dc::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--accent);opacity:.9}
+.dtop .t1{font-size:1.0625rem}
+.dtop .btn.go{max-width:none;min-width:0;font-size:.875rem;padding-inline:var(--s3)}
+.dstats4 .dstat b{font-size:1.1875rem;font-weight:600}
+.dstats4 .dstat span{font-size:.6875rem;color:var(--muted)}
+/* المهام */
+.tasks{background:var(--surface);border:1px solid var(--line);border-radius:var(--rc);overflow:hidden}
+.tasks summary{list-style:none;display:flex;align-items:center;gap:var(--s3);min-height:52px;padding:0 var(--s4);cursor:pointer;-webkit-user-select:none;user-select:none}
+.tasks summary::-webkit-details-marker{display:none}
+.tic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.tic svg{width:18px;height:18px}
+.tt{font-weight:600;font-size:.9375rem}
+.tn{font-size:.75rem;font-weight:600;min-width:22px;height:22px;border-radius:99px;display:grid;place-items:center;padding:0 6px;background:var(--surface-2);color:var(--ink);font-variant-numeric:tabular-nums}
+.tdot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.tchev{margin-inline-start:auto;width:18px!important;height:18px!important;color:var(--muted);transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+.tasks[open] .tchev{transform:rotate(180deg)}
+.tlist{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.trow{display:flex;align-items:center;gap:var(--s3);min-height:48px;padding:0 var(--s4) 0 var(--s3);border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:.875rem;text-align:start;width:100%}
+.trow:last-child{border-bottom:0}
+.trow span{flex:1}
+.trow.hi span{color:var(--danger);font-weight:600}
+.trow .chev{width:16px;height:16px;opacity:.5}
+/* الفصول: شبكة مضغوطة */
+.ccards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible}
+.ccard{flex-direction:column;align-items:flex-start;gap:var(--s1);min-height:64px;padding:var(--s3);border:1px solid var(--line)!important;border-radius:var(--rb);background:var(--surface)}
+.ccard .tx{width:100%}
+.ccard .name{font-size:.9375rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccard .st{align-self:flex-start}
+/* ملمس ولمس */
+button,.btn,.qbtn,.ccard,.srow,.item,.trow,.wkline,.dalert,.mrow{transition:background-color .15s ease,transform .12s ease}
+button:active:not(:disabled){transform:scale(.985)}
+.tabbar .tab:active{transform:none}
+/* الصفحات الفرعية: نفس الهوية بدون كتل لونية */
+.hero.phero{background:var(--surface);color:var(--ink);border:1px solid var(--line);position:relative}
+.hero.phero::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--accent);border-radius:0;width:auto;top:0;inset-inline-end:0}
+.hero.phero::after{display:none}
+.phero h2{color:var(--ink)}
+.phero .pill{background:var(--surface-2);border:0;color:var(--muted)}
+.phero .av{color:var(--accent);background:var(--accent-soft);box-shadow:none}
+.phero .cic{background:var(--accent-soft)} .phero .cic svg{stroke:var(--accent)}
+.phero .hstats{gap:0;border-top:1px solid var(--line);padding-top:var(--s3)}
+.phero .hstat{background:transparent;border:0;border-radius:0;color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.phero .hstat + .hstat{border-inline-start:1px solid var(--line)}
+.phero .hstat b{font-size:1.1875rem;font-weight:600}
+.phero .hstat span{font-size:.6875rem;color:var(--muted);opacity:1}
+.formcard{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.formcard .fic{background:var(--accent-soft)} .formcard .fic svg,.formcard>svg{stroke:var(--accent)}
+.formcard .txt span{color:var(--muted);opacity:1}
+.group h2{font-size:1rem}
+.pagehead .ic{background:var(--accent-soft);color:var(--accent)}
+.dtop .t1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtop .sub{white-space:normal;line-height:1.5}
+.qbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccard{display:grid!important;grid-template-columns:1fr auto;align-items:center;column-gap:var(--s2);min-height:56px;padding:var(--s2) var(--s3)}
+.ccard .st{align-self:center}
+@media (max-width:360px){
+  .dtop{gap:var(--s2)} .ring.sm{width:46px;height:46px} .ring.sm i{width:38px;height:38px} .ring.sm b{font-size:.875rem}
+  .dtop .t1{font-size:.9375rem} .dtop .btn.go{font-size:.8125rem;padding-inline:var(--s2)}
+  .qbtn{font-size:.8125rem;padding:0 var(--s2);gap:6px} .qbtn svg{width:18px;height:18px}
+  .hhead h2{font-size:1.25rem}
+  .ccards{grid-template-columns:1fr 1fr}
+}
+.nodata{border-top:1px solid var(--line);padding-top:var(--s3);margin:0}
+.qacts .btn{white-space:nowrap;font-size:.875rem}
+/* ===== v6: Grid Dashboard (مرجع صفي الذكي) ===== */
+:root{--bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F6F4F5;--line:#E5E5E5;--ink:#202020;--muted:#666666;--accent:#8B365C;--accent-2:#74294B;--accent-soft:#F5E7ED;--hero:#F5E7ED;--rc:16px;--rb:14px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--bg:#141113;--surface:#1E1A1D;--surface-2:#282226;--line:#352D32;--ink:#F2ECEF;--muted:#B9ADB3;--accent:#D7A6B8;--accent-soft:#3A2630;--hero:#2E1E26} }
+:root[data-theme="dark"]{--bg:#141113;--surface:#1E1A1D;--surface-2:#282226;--line:#352D32;--ink:#F2ECEF;--muted:#B9ADB3;--accent:#D7A6B8;--accent-soft:#3A2630;--hero:#2E1E26}
+body.onhome .bar{display:none}
+body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))}
+.apphead{display:flex;align-items:center;gap:var(--s3);padding-block:var(--s1)}
+.appic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.appic svg{width:26px;height:26px}
+.apphead .ttl{flex:1;min-width:0}
+.apphead h1{font-size:1.25rem;font-weight:700;color:var(--accent);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apphead p{font-size:.8125rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn2{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;flex:none}
+.hbtn2 svg{width:20px;height:20px}
+.dash.hero2{background:var(--hero);border:0;box-shadow:none;padding:var(--s4);gap:var(--s3);border-radius:18px}
+.dash.hero2::before{display:none}
+.h2top{display:flex;align-items:center;gap:var(--s2)}
+.h2tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.h2tx .hi{font-size:.875rem;color:var(--accent);font-weight:500}
+.h2tx h2{font-size:1.375rem;font-weight:700;line-height:1.4;color:var(--ink)}
+.h2tx .hd{font-size:.8125rem;color:var(--ink);opacity:.85}
+.h2tx .hd .dot{margin-inline:6px;opacity:.5}
+.h2tx .hs{font-size:.8125rem;color:var(--muted);margin-top:var(--s1)}
+.h2tx .hs.dr{color:var(--warn-ink);margin-top:0}
+.illu{width:96px;height:80px;flex:none}
+@media (max-width:360px){.illu{width:72px;height:60px}.h2tx h2{font-size:1.2rem}}
+.btn.go.wide{width:100%;min-height:50px;border-radius:12px;font-size:1rem;font-weight:600;background:var(--accent);color:#fff}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.s3{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:100px;border:1px solid var(--line);border-radius:var(--rc);background:var(--surface);padding:var(--s3) var(--s1)}
+.s3 b{font-size:1.5rem;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink)}
+.s3 > span:last-child{font-size:.8125rem;color:var(--muted)}
+.si svg{width:26px;height:26px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);min-height:88px;padding:var(--s3) var(--s1);border:1px solid var(--line);border-radius:var(--rc);background:var(--surface);color:var(--ink);font:inherit;font-size:.875rem;font-weight:500;text-align:center;line-height:1.35}
+.tool:active{background:var(--surface-2)}
+.ti svg{width:28px;height:28px;stroke-width:1.75!important}
+.tg{color:#2E8B57}.tgo{color:#C98A12}.tb{color:#2F6FD1}.tp{color:#6B4FBB}.to{color:#D9731A}
+.si.tp{color:var(--accent)}
+.shead h3{font-size:1.0625rem;font-weight:700;color:var(--ink)}
+.hsec{gap:10px}
+.tasks,.wkline,.rows,.ccard{border-color:var(--line);box-shadow:none}
+.modal-sheet .ccards,#modal .ccards{margin-block:var(--s2)}
+@media (max-width:360px){.apphead h1{font-size:1.0625rem}.apphead p{font-size:.75rem}.appic{width:44px;height:44px}.hbtn2{width:38px;height:38px}.tool{min-height:80px;font-size:.8125rem}.s3{min-height:88px}.s3 b{font-size:1.3rem}}
+@media (max-width:360px){.hbtn2[data-act=focusSearch]{display:none}}
 </style>
 </head>
 <body>
@@ -580,6 +701,12 @@ const IC = {
   lock:'<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   cal:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
   spark:'<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+  dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>',
+  cap:'<svg viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+  fplus:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6v5M8 13h5M8 17h3M18 16v6M15 19h6"/></svg>',
+  layers:'<svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>',
+  folder:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  bars:'<svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1.5"/><rect x="10" y="8" width="4" height="12" rx="1.5"/><rect x="16" y="4" width="4" height="16" rx="1.5"/></svg>',
   next:'<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>',
   prev:'<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
   att:'<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9zM9 13l2 2 4-4"/></svg>',
@@ -894,17 +1021,40 @@ async function wipeAll(keepSeedFlag) {
 function render() {
   if (!unlocked) return;
   const top = nav[nav.length - 1];
-  $('#backBtn').hidden = nav.length < 2;
+  $('#backBtn').hidden = nav.length < 2; document.body.classList.toggle('onhome', top.v === 'home');
   if (top.v !== 'attcls' && attDraft && attDraft.dirty) { flushDraft(); }
   const tab = top.v === 'report' ? 'report' : (top.v === 'settings' || top.v === 'ask') ? 'settings' : top.v === 'exc' ? 'exc' : (top.v === 'att' || top.v === 'attcls' || top.v === 'week') ? 'att' : 'home';
   document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk}[top.v])(top);
 }
+const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const TOOLS = [['openAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
+  ['openAttReport','سجل الغياب','tb','cal'],['dashMonth','كثيرات الغياب','to','users'],['askUnex','التواصل','tg','phone'],
+  ['openExc','أرشيف الأعذار','tb','folder'],['openReport','التقارير','tp','bars'],['openAsk','المساعد الذكي','tg','spark']];
+function todayState() {
+  const t = todayISO(), recs = S.classes.map(c => ({c, rec:attOf(t, c.id), n:stuOf(c.id).length})), done = recs.filter(r => r.rec), pend = recs.filter(r => !r.rec && r.n);
+  let abs = 0, unex = 0, reg = 0; const unexL = [];
+  done.forEach(r => { reg += r.n; Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { if (!stu(sid)) return; abs++; if (effReason(sid, t, ab.reason) === 'none') { unex++; unexL.push(sid); } }); });
+  const contacted = new Set(S.logs.filter(l => isoOf(new Date(l.at)) === t).map(l => l.sid));
+  return {t, we:isWeekend(t), recs, done, pend, abs, unex, reg, rate:reg ? Math.round((reg - abs) / reg * 1000) / 10 : 0, toCall:unexL.filter(sid => !contacted.has(sid)).length, tot:recs.reduce((a, r) => a + r.n, 0)};
+}
 function vHome() {
-  $('#barTitle').textContent = 'سجل أعذار الطالبات';
-  const sc = S.school, t = todayISO(), hr = new Date().getHours(), first = (sc.admin || '').trim().split(/\s+/)[0];
-  const hp0 = hParts(t), wn = weekNumOf(t), greg = new Date(t + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {day:'numeric', month:'long'});
-  $('#view').innerHTML = `<header class="hhead"><div class="head"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hdt"><b>${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}</b> · ${esc(greg)}${wn > 0 ? ` · <b>الأسبوع ${wn}</b>` : ''}</span></div></header>
+  $('#barTitle').textContent = S.school.school || 'سجل أعذار الطالبات';
+  const sc = S.school, hr = new Date().getHours(), first = (sc.admin || '').trim().split(/\s+/)[0], T = todayState(), t = T.t;
+  const hp0 = hParts(t), greg = new Date(t + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {day:'numeric', month:'long', year:'numeric'});
+  const plural = n => n === 1 ? 'فصل واحد' : n === 2 ? 'فصلان' : n + ' فصول', nx = T.pend[0];
+  let state, btn = '';
+  if (!S.classes.length) { state = 'ابدئي بإضافة الفصول'; btn = `<button class="btn primary go wide" data-act="addClass">إضافة فصل</button>`; }
+  else if (T.we) state = 'عطلة نهاية الأسبوع · يعود التحضير يوم الأحد';
+  else if (!T.done.length && nx) { state = `لم يبدأ التحضير · ${plural(T.recs.length)} · ${T.tot} طالبة`; btn = `<button class="btn primary go wide" data-act="dashCls" data-id="${nx.c.id}">بدء التحضير اليومي</button>`; }
+  else if (nx) { state = `باقي ${plural(T.pend.length)} · ${T.abs} غائبة · حضور ${T.rate}% مؤقت`; btn = `<button class="btn primary go wide" data-act="dashCls" data-id="${nx.c.id}">متابعة التحضير · ${esc(nx.c.name)}</button>`; }
+  else if (T.toCall) { state = `اكتمل التحضير · ${T.abs} غائبة · ${T.toCall} بدون عذر بانتظار التواصل`; btn = `<button class="btn primary go wide" data-act="askUnex">مراجعة الغياب بدون عذر</button>`; }
+  else state = `اكتمل عمل اليوم · ${T.abs} غائبة · نسبة الحضور ${T.rate}%`;
+  const draftN = S.drafts.filter(d => d.date === t).length;
+  $('#view').innerHTML = `<header class="apphead"><span class="appic">${IC.att}</span><div class="ttl"><h1>سجل أعذار الطالبات</h1><p>كل ما تحتاجينه لإدارة يومك المدرسي</p></div><button class="hbtn2" data-act="focusSearch" aria-label="بحث">${IC.search}</button><button class="hbtn2" data-act="settings" aria-label="المزيد">${IC.dots}</button></header>
+    <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN ? `<span class="hs dr">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'}</span>` : ''}</div>${ILLU}</div>${btn}</section>
+    <div class="stat3"><div class="s3"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></div><div class="s3"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></div><div class="s3"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></div></div>
+    ${S.classes.length ? `<section class="hsec"><div class="shead"><h3>الأدوات السريعة</h3></div><div class="tools">${TOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}"><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>` : ''}
     <section class="search"><div class="searchrow">
       <div class="searchbox">${IC.search}<input id="q" type="search" placeholder="ابحثي عن طالبة أو فصل" value="${esc(q)}" aria-label="بحث باسم الطالبة أو السجل المدني أو الفصل"></div>
       <span class="${qd ? '' : 'qdwrap'}" title="بحث بتاريخ العذر">${hdate('qd', qd)}</span>${q || qd ? `<button class="xbtn" data-act="clearSearch" aria-label="مسح البحث">${IC.x}</button>` : ''}</div></section><div id="homeList" class="hlist"></div>`;
@@ -925,29 +1075,8 @@ function streaks(t) {
 }
 function dashHTML() {
   if (!S.classes.length) return '';
-  const t = todayISO(), we = isWeekend(t), al = alertDays(), plural = n => n === 1 ? 'فصل واحد' : n === 2 ? 'فصلان' : n + ' فصول';
+  const t = todayISO(), we = isWeekend(t), al = alertDays();
   let h = '';
-  // 1) بطاقة اليوم الذكية
-  if (we) h += `<section class="dash dc"><div class="dtop"><span class="ring sm full"><i>${IC.cal}</i></span><div class="tx"><b class="t1">عطلة نهاية الأسبوع</b><span class="sub">يرجع التحضير يوم الأحد</span></div></div></section>`;
-  else {
-    const recs = S.classes.map(c => ({c, rec:attOf(t, c.id), n:stuOf(c.id).length})), done = recs.filter(r => r.rec), pend = recs.filter(r => !r.rec && r.n);
-    let abs = 0, unex = 0, reg = 0; const unexL = [];
-    done.forEach(r => { reg += r.n; Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { if (!stu(sid)) return; abs++; if (effReason(sid, t, ab.reason) === 'none') { unex++; unexL.push(sid); } }); });
-    const tot = recs.reduce((a, r) => a + r.n, 0), rate = reg ? Math.round((reg - abs) / reg * 1000) / 10 : 0, pct = recs.length ? Math.round(done.length / recs.length * 100) : 0;
-    const contacted = new Set(S.logs.filter(l => isoOf(new Date(l.at)) === t).map(l => l.sid)), toCall = unexL.filter(sid => !contacted.has(sid)).length;
-    const draftN = S.drafts.filter(d => d.date === t).length, nx = pend[0];
-    let t1, sub, btn = '';
-    if (!done.length && nx) { t1 = 'لم يبدأ التحضير'; sub = `${plural(recs.length)} · ${tot} طالبة`; btn = `<button class="btn primary go" data-act="dashCls" data-id="${nx.c.id}">ابدئي</button>`; }
-    else if (nx) { t1 = 'باقي ' + plural(pend.length); sub = 'التالي: ' + esc(nx.c.name); btn = `<button class="btn primary go" data-act="dashCls" data-id="${nx.c.id}">حضّري</button>`; }
-    else if (toCall) { t1 = 'اكتمل التحضير'; sub = `${toCall} بدون عذر بانتظار التواصل`; btn = `<button class="btn primary go" data-act="askUnex">راجعي</button>`; }
-    else { t1 = 'اكتمل عمل اليوم'; sub = done.length ? 'كل الفصول معتمدة' + (unex ? ' وتم التواصل' : '') : 'لا توجد طالبات في الفصول'; }
-    h += `<section class="dash dc" aria-label="تحضير اليوم"><div class="dtop"><span class="ring sm ${nx ? '' : 'full'}" style="--p:${pct}" role="img" aria-label="تحضّر ${done.length} من ${recs.length} فصول"><i><b>${done.length}/${recs.length}</b></i></span><div class="tx"><b class="t1">${t1}</b><span class="sub">${sub}</span></div>${btn}</div>`;
-    if (done.length) h += `<div class="dstats4"><div class="dstat"><b>${abs}</b><span>غائبة</span></div><div class="dstat ${unex ? 'bad' : ''}"><b>${unex}</b><span>بدون عذر</span></div><div class="dstat"><b>${abs - unex}</b><span>بعذر</span></div><div class="dstat ${nx ? 'tmp' : ''}"><b>${rate}%</b><span>${nx ? 'حضور مؤقت' : 'الحضور'}</span></div></div>`;
-    if (draftN) h += `<p class="dnote">● ${draftN === 1 ? 'مسودة تحضير' : draftN + ' مسودات تحضير'} لم تُعتمد بعد</p>`;
-    h += '</section>';
-  }
-  // 2) اختصارات
-  h += `<div class="qgrid"><button class="qbtn" data-act="quickExcuse">${IC.plus}<span>عذر جديد</span></button><button class="qbtn" data-act="openAsk">${IC.spark}<span>المساعد</span></button></div>`;
   // 3) يحتاج متابعة
   const st = streaks(t), M = attData(hijriMonthStart(t), t), items = new Map();
   st.forEach((n, sid) => items.set(sid, {p:0, tag:`${n} أيام متتالية`, red:true}));
@@ -958,7 +1087,7 @@ function dashHTML() {
   const ws = weekStartOf(t), days = WKD.map((l, i) => { const d = addDays(ws, i); return {d, has:S.att.some(a => a.date === d), n:absCount(d)}; }), mx = Math.max(1, ...days.map(x => x.n));
   const thisW = days.filter(x => x.d <= t).reduce((a, x) => a + x.n, 0), lastW = days.filter(x => x.d <= t).reduce((a, x) => a + absCount(addDays(x.d, -7)), 0), hasLast = days.some(x => x.d <= t && S.att.some(a => a.date === addDays(x.d, -7)));
   const cmp = hasLast && (thisW || lastW) ? (thisW === lastW ? 'مثل الأسبوع الماضي' : thisW < lastW ? `↓ ${lastW - thisW} عن الأسبوع الماضي` : `↑ ${thisW - lastW} عن الأسبوع الماضي`) : 'الحصر الأسبوعي';
-  h += `<button class="wkline" data-act="dashWeek" aria-label="غياب هذا الأسبوع ${thisW}، افتحي الحصر الأسبوعي"><span class="mini">${days.map(x => `<i class="${x.d === t ? 'today' : ''}" style="height:${x.has ? Math.max(12, Math.round(x.n / mx * 100)) : 8}%"></i>`).join('')}</span><span class="txt"><span class="name">غياب الأسبوع: ${thisW}</span><span class="sub">${cmp}</span></span>${IC.chev}</button>`;
+  h += `<button class="wkline" data-act="dashWeek" aria-label="غياب هذا الأسبوع ${thisW}، افتحي الحصر الأسبوعي"><span class="mini">${days.map(x => `<i class="${x.d === t ? 'today' : ''}" style="height:${x.has ? Math.max(12, Math.round(x.n / mx * 100)) : 8}%"></i>`).join('')}</span><span class="txt"><span class="name">${days.some(x => x.has) ? 'غياب الأسبوع: ' + thisW : 'لا يوجد تحضير هذا الأسبوع'}</span><span class="sub">${days.some(x => x.has) ? cmp : 'الحصر الأسبوعي'}</span></span>${IC.chev}</button>`;
   // 5) تذكيرات (أهم اثنين)
   const rem = [], hp = hParts(t), allDone = !we && S.classes.every(c => attOf(t, c.id) || !stuOf(c.id).length);
   const pe = S.excuses.filter(e => e.status === 'pending').length; if (pe) rem.push(['askPend', pe === 1 ? 'عذر واحد ينتظر قرارك' : pe + ' أعذار تنتظر قرارك']);
@@ -967,7 +1096,10 @@ function dashHTML() {
   if (hp && hp.d >= 27) rem.push(['dashMonth', 'نهاية الشهر: جهّزي حصر كثيرات الغياب']);
   if (!S.prefs.termStart) rem.push(['settings', 'حدّدي بداية الفترة الدراسية لاحتساب رقم الأسبوع']);
   if (!S.school.wakila) rem.push(['settings', 'أضيفي اسم الوكيلة لتظهر في الاستمارات']);
-  if (rem.length) h += `<div class="rows">${rem.slice(0, 2).map(([a, l]) => `<button class="dremind" data-act="${a}">${IC.bell}<span>${esc(l)}</span>${IC.chev}</button>`).join('')}</div>`;
+  const lb = S.lastBackup, bd = backupDays();
+  if (bd > 0 && !S.demo && S.excuses.length && (!lb || Date.now() - lb > bd * 864e5)) rem.unshift(['backup', lb ? 'نسخة احتياطية متأخرة · احفظيها الآن' : 'لا توجد نسخة احتياطية · احفظيها الآن', 'hi']);
+  if (rem.length) { let open = rem.some(r => r[2] === 'hi'); try { const v = localStorage.getItem('tasksOpen'); if (v !== null) open = v === '1' || open; } catch (e) {}
+    h += `<details class="tasks" ${open ? 'open' : ''}><summary><span class="tic">${IC.bell}</span><span class="tt">المهام</span><span class="tn">${rem.length}</span>${rem.some(r => r[2] === 'hi') ? '<span class="tdot" aria-label="مهمة مهمة"></span>' : ''}<svg class="tchev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tlist">${rem.map(([a, l, k]) => `<button class="trow ${k || ''}" data-act="${a}"><span>${esc(l)}</span>${IC.chev}</button>`).join('')}</div></details>`; }
   return h;
 }
 function classItem(c) {
@@ -975,7 +1107,8 @@ function classItem(c) {
   const t = todayISO(), rec = isWeekend(t) ? null : attOf(t, c.id), ab = rec ? Object.keys(rec.absent || {}).filter(id => ids.has(id)).length : 0;
   const dr = !rec && S.drafts.some(d => d.id === 'draft|' + t + '|' + c.id);
   const stt = isWeekend(t) ? '' : rec ? `<span class="st ${ab ? 'ab' : 'ok'}">${ab ? ab + ' غائبة' : 'مكتمل'}</span>` : `<span class="st ${dr ? 'dr' : ''}">${dr ? 'مسودة' : 'لم يُحضَّر'}</span>`;
-  return `<button class="ccard" data-act="openClass" data-id="${c.id}"><span class="tx"><span class="name">${esc(c.name)}</span><span class="sub">${st.length} طالبة${n ? ' · ' + n + ' عذر' : ''}${w ? ' · تجاوز الحد' : ''}</span></span>${stt}${IC.chev}</button>`;
+  let lb0 = c.name.replace(/^ثاني ثانوي\s*/, '').replace(/^\/\s*/, ''); const pm = lb0.match(/^(\d+)\s*\((.+)\)$/); if (pm) lb0 = pm[2] + ' / ' + pm[1]; const lbl = esc(lb0 || c.name);
+  return `<button class="ccard" data-act="openClass" data-id="${c.id}" aria-label="${esc(c.name)}، ${st.length} طالبة"><span class="tx"><span class="name">${lbl}</span><span class="sub">${st.length} طالبة${w ? ' · تجاوز الحد' : ''}</span></span>${stt}</button>`;
 }
 function studentItem(s, withClass) {
   const n = exOf(s.id).length, c = cls(s.classId);
@@ -1007,7 +1140,7 @@ function homeList() {
     h += dashHTML();
     const lb = S.lastBackup;
     const bd = backupDays();
-    if (bd > 0 && !S.demo && S.excuses.length && (!lb || Date.now() - lb > bd * 864e5)) h += `<div class="notice"><span>${lb ? 'مرّ أكثر من ' + periodWord(bd) + ' على آخر نسخة احتياطية.' : 'لم تُحفظ أي نسخة احتياطية بعد.'} احفظي نسخة الآن حتى لا تضيع البيانات إن تغيّر الجوال.</span><button class="btn small" data-act="backup">حفظ نسخة احتياطية</button></div>`;
+    if (false) h += `<div class="notice"><span>${lb ? 'مرّ أكثر من ' + periodWord(bd) + ' على آخر نسخة احتياطية.' : 'لم تُحفظ أي نسخة احتياطية بعد.'} احفظي نسخة الآن حتى لا تضيع البيانات إن تغيّر الجوال.</span><button class="btn small" data-act="backup">حفظ نسخة احتياطية</button></div>`;
     h += `<section class="hsec"><div class="shead"><h3>الفصول <span class="n">${S.classes.length}</span></h3><button class="lnk" data-act="addClass">${IC.plus} فصل</button></div>`;
     h += S.classes.length ? `<div class="ccards">${S.classes.map(classItem).join('')}</div></section>` : `<div class="empty">${IC.users}<span>لا توجد فصول بعد. ابدئي بإضافة فصل، ثم أضيفي طالباته دفعة واحدة.</span></div></section>`;
   } else if (qd) {
@@ -1062,12 +1195,12 @@ function vStudent(top) {
   const rateS = prep.length ? Math.round((prep.length - prep.filter(a => a.absent && a.absent[s.id]).length) / prep.length * 100) : null, stk = streaks(todayISO()).get(s.id) || 0, pendN = ex.filter(e => e.status === 'pending').length;
   const logs = S.logs.filter(l => l.sid === s.id).sort((a, b) => b.at - a.at);
   $('#view').innerHTML = `<section class="hero phero"><div class="top">${avatar(s.name)}<div class="head"><h2>${esc(s.name)}</h2><span class="pill">${esc(c ? c.name : '')}</span></div></div>
-      <div class="hstats"><div class="hstat"><b>${absAll.length}</b><span>أيام غياب</span></div><div class="hstat"><b>${absEx}</b><span>بعذر</span></div><div class="hstat"><b>${absAll.length - absEx}</b><span>بدون عذر</span></div></div></section>
-    <div class="kvrow"><span>نسبة الحضور: <b>${rateS == null ? '—' : rateS + '%'}</b></span><span>هذا الشهر: <b>${m}</b></span>${stk ? `<span class="stb rej">${stk} أيام متتالية</span>` : ''}${pendN ? `<span class="stb pend">${pendN} عذر قيد المراجعة</span>` : ''}</div>
+      ${prep.length ? `<div class="hstats"><div class="hstat"><b>${absAll.length}</b><span>أيام غياب</span></div><div class="hstat"><b>${absEx}</b><span>بعذر</span></div><div class="hstat"><b>${absAll.length - absEx}</b><span>بدون عذر</span></div></div>` : '<p class="sub nodata">لا يوجد تحضير مسجل لفصلها بعد</p>'}</section>
+    ${prep.length || stk || pendN ? `<div class="kvrow">${prep.length ? `<span>نسبة الحضور <b>${rateS}%</b></span><span>غياب هذا الشهر <b>${m}</b></span>` : ''}${stk ? `<span class="stb rej">${stk} أيام متتالية</span>` : ''}${pendN ? `<span class="stb pend">${pendN} عذر قيد المراجعة</span>` : ''}</div>` : ''}
     ${ex.length && d >= al ? `<div class="notice">تجاوزت الطالبة حد التنبيه: ${dayWord(d)} غياب بعذر (الحد ${al}).</div>` : ''}
     <div class="srows"><div class="inforow"><span class="lbl"><small>السجل المدني</small>${s.nid ? `<b>${bdi(s.nid)}</b>` : '<b class="none">لم يُسجّل</b>'}</span>${s.nid ? `<button class="icon-btn" data-act="copyNid" aria-label="نسخ السجل المدني">${IC.copy || IC.file}</button>` : ''}</div>
       ${s.phone || s.phone2 ? [['جوال الأب', s.phone], ['جوال الأم', s.phone2]].filter(q => q[1]).map(([l, ph]) => `<div class="inforow"><span class="lbl"><small>${l}</small><b>${bdi(ph)}</b></span><a class="icon-btn" href="tel:${esc(ph)}" aria-label="اتصال ب${l}">${IC.phone}</a><a class="icon-btn" href="https://wa.me/${esc(waNum(ph))}?text=${msg}" target="_blank" rel="noopener" aria-label="واتساب ${l}">${IC.share}</a></div>`).join('') : `<div class="inforow"><span class="lbl"><small>جوال ولي الأمر</small><b class="none">لم يُسجّل</b></span><button class="btn small" data-act="renameStudent">${IC.plus} إضافة</button></div>`}</div>
-    <div class="qacts"><button class="btn primary" data-act="newExcuse">${IC.plus} عذر جديد</button><button class="btn" data-act="msgOpen" data-id="${s.id}">${IC.share} رسالة لولي الأمر</button></div>
+    <div class="qacts"><button class="btn primary" data-act="newExcuse">${IC.plus} عذر جديد</button><button class="btn" data-act="msgOpen" data-id="${s.id}">${IC.share} مراسلة ولي الأمر</button></div>
     <button class="btn" data-act="batchExcuse">${IC.img} عدة أعذار دفعة واحدة</button>
     <div class="sec-h"><h3>الأعذار${ex.length ? ' (' + ex.length + ')' : ''}</h3>${ex.length ? `<button class="btn small" data-act="pdfStudent">${IC.pdf} طباعة PDF</button>` : ''}</div>
     ${ex.length ? `<div class="list">${ex.map(e => excuseItem(e)).join('')}</div>` : `<div class="empty">${IC.file}<span>لا توجد أعذار محفوظة لهذه الطالبة بعد.</span></div>`}
@@ -1881,11 +2014,11 @@ const ACT = {
   navHome: () => { if (nav.length === 1 && nav[0].v === 'home') return window.scrollTo(0, 0); armBack(); nav = [{v:'home'}]; render(); window.scrollTo(0, 0); },
   lock: () => { S.classes = []; S.students = []; S.excuses = []; renderLock(); },
   askReset: () => confirmBox('نسيان رمز الدخول', 'لا يمكن فتح البيانات بدون الرمز. المتاح هو مسح كل ما في هذا الجهاز والبدء من جديد، ثم استعادة نسخة احتياطية إن كنتِ تتذكرين رمزها.', 'مسح كل شيء والبدء من جديد', async () => { for (const s of STORES) await raw.clear(s); await renderLock(); }),
-  openClass: el => go({v:'cls', id:el.dataset.id}),
+  openClass: el => { if (!$('#modal').hidden) closeModal(); go({v:'cls', id:el.dataset.id}); },
   openStudent: el => go({v:'stu', id:el.dataset.id}),
   viewExcuse: el => viewExcuse(el.dataset.id),
   clearSearch: () => { q = ''; qd = ''; vHome(); },
-  addClass: () => nameForm('فصل جديد', 'اسم الفصل (مثال: ثاني ثانوي / 3)', '', 'addClass'),
+  addClass: () => { if (!$('#modal').hidden) closeModal(); nameForm('فصل جديد', 'اسم الفصل (مثال: ثاني ثانوي / 3)', '', 'addClass') },
   copyNid: async () => { const s = stu(topId()); try { await navigator.clipboard.writeText(s.nid); toast('نُسخ السجل المدني'); } catch (e) { toast(s.nid); } },
   renameClass: () => nameForm('تعديل اسم الفصل', 'اسم الفصل', cls(topId()).name, 'renameClass'),
   renameStudent: () => { const s = stu(topId()); nameForm('تعديل بيانات الطالبة', 'اسم الطالبة', s.name, 'renameStudent', s.nid || '', s.phone || '', s.phone2 || ''); },
@@ -1918,6 +2051,8 @@ const ACT = {
   saveAtt: async () => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length; attDraft = null; back(); toast('حُفظ التحضير · ' + (n ? n + ' غائبة' : 'الكل حاضرات')); },
   saveAttNext: async el => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length, nx = cls(el.dataset.id); attDraft = null; if (nx) { nav[nav.length - 1] = {v:'attcls', id:nx.id}; render(); window.scrollTo(0, 0); toast('حُفظ · التالي: ' + nx.name); } else { back(); } },
   openExc: () => tabTo('exc'),
+  focusSearch: () => { const i = $('#q'); if (i) { i.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(() => i.focus(), 250); } },
+  toolClasses: () => openModal(sheetHead('الفصول') + `<div class="ccards">${S.classes.map(classItem).join('')}</div><button class="btn" data-act="addClass">${IC.plus} فصل جديد</button>`),
   xlsxAtt: () => { const A = attData(rp.from, rp.to); xlsxOut('تقرير الحضور والغياب ' + rpLabel(), [['الطالبة', 'الفصل', 'السجل المدني', 'أيام التحضير', 'أيام الغياب', 'بعذر', 'بدون عذر', 'الأسباب']].concat(A.students.map(o => { const c = cls(o.s.classId); return [o.s.name, c ? c.name : '', o.s.nid || '', o.rec, o.abs, o.ex, o.unex, reasonText(o)]; }))); },
   xlsxExc: () => xlsxOut('الأعذار', [['الطالبة', 'الفصل', 'من', 'إلى', 'من (هجري)', 'الأيام', 'التصنيف', 'الحالة', 'سبب الرفض', 'ملاحظات']].concat(excFiltered().map(e => { const st = stu(e.studentId), c = st && cls(st.classId); return [st ? st.name : '', c ? c.name : '', e.date, endOf(e), hijri(e.date), daysOf(e), catName(e.category), ST[e.status || 'ok'][0], e.rejectReason || '', e.notes || '']; }))),
   excSt: el => { exf.st = el.dataset.k; exf.lim = 60; document.querySelectorAll('[data-act=excSt]').forEach(b => { const on = b.dataset.k === exf.st; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); excList(); },
@@ -1973,6 +2108,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'hpick') return hpClose();
   if (e.target.id === 'modal') return closeModal();
   const el = e.target.closest('[data-act]'); if (!el || !ACT[el.dataset.act]) return;
+  if (el.matches('.btn.primary,.go,.qbtn,.tab')) { try { if (navigator.vibrate) navigator.vibrate(6); } catch (x) {} }
   Promise.resolve(ACT[el.dataset.act](el)).catch(err => { console.error(err); toast('حدث خطأ غير متوقع، أعيدي المحاولة'); });
 });
 document.addEventListener('input', e => {
@@ -1995,6 +2131,7 @@ document.addEventListener('input', e => {
   }
   else if (e.target.id === 'rpFrom' || e.target.id === 'rpTo') { rp = {k:'custom', from:$('#rpFrom').value, to:$('#rpTo').value}; rpBody(); }
 });
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('tasks')) { try { localStorage.setItem('tasksOpen', e.target.open ? '1' : '0'); } catch (x) {} } }, true);
 document.addEventListener('change', async e => {
   if (e.target.id === 'pfFont') { document.documentElement.style.setProperty('--fs', e.target.value); }
   if (e.target.id === 'ecat') { exf.cat = e.target.value; exf.lim = 60; excList(); return; }
