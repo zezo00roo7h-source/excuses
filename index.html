@@ -1068,8 +1068,8 @@ function vHome() {
   let state, btn = '';
   if (!S.classes.length) { state = 'ابدئي بإضافة الفصول'; btn = `<button class="btn primary go wide" data-act="addClass">إضافة فصل</button>`; }
   else if (T.we) state = 'عطلة نهاية الأسبوع · يعود التحضير يوم الأحد';
-  else if (!T.done.length && nx) { state = `لم يبدأ التحضير · ${plural(T.recs.length)} · ${T.tot} طالبة`; btn = `<button class="btn primary go wide" data-act="dashCls" data-id="${nx.c.id}">بدء التحضير اليومي</button>`; }
-  else if (nx) { state = `باقي ${plural(T.pend.length)} · ${T.abs} غائبة · حضور ${T.rate}% مؤقت`; btn = `<button class="btn primary go wide" data-act="dashCls" data-id="${nx.c.id}">متابعة التحضير · ${esc(nx.c.name)}</button>`; }
+  else if (!T.done.length && nx) { state = `لم يبدأ التحضير · ${plural(T.recs.length)} · ${T.tot} طالبة`; btn = `<button class="btn primary go wide" data-act="startAtt">بدء التحضير اليومي</button>`; }
+  else if (nx) { state = `باقي ${plural(T.pend.length)} · ${T.abs} غائبة · حضور ${T.rate}% مؤقت`; btn = `<button class="btn primary go wide" data-act="startAtt">متابعة التحضير</button>`; }
   else if (T.toCall) { state = `اكتمل التحضير · ${T.abs} غائبة · ${T.toCall} بدون عذر بانتظار التواصل`; btn = `<button class="btn primary go wide" data-act="askUnex">مراجعة الغياب بدون عذر</button>`; }
   else state = `اكتمل عمل اليوم · ${T.abs} غائبة · نسبة الحضور ${T.rate}%`;
   const draftN = S.drafts.filter(d => d.date === t).length;
@@ -1339,7 +1339,7 @@ function vAtt() {
   $('#barTitle').textContent = 'الحضور والغياب';
   const recs = S.classes.map(c => ({c, st:stuOf(c.id).length, rec:attOf(attDate, c.id)}));
   const done = recs.filter(r => r.rec), reg = done.reduce((a, r) => a + r.st, 0), abs = done.reduce((a, r) => a + Object.keys(r.rec.absent || {}).length, 0), we = isWeekend(attDate);
-  const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['openAttReport','سجل الغياب','tb','cal'],['monthForm','الحصر الشهري','to','users'],['askUnex','بدون عذر','tg','phone']];
+  const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['monthForm','الحصر الشهري','tgo','cal'],['dashMonth','كثيرات الغياب','to','users'],['openAttReport','سجل الغياب','tb','chart'],['discForm','المنضبطات','tg','att'],['attRepForm','تقرير الحضور','tp','bars'],['askUnex','بدون عذر','tg','phone']];
   $('#view').innerHTML = `<div class="daynav attbar"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDate', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div>
     ${we ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
     <div class="stat3"><div class="s3"><span class="si tp">${IC.att}</span><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><div class="s3"><span class="si tg">${IC.users}</span><b>${done.length ? reg - abs : '—'}</b><span>حاضرة</span></div><div class="s3"><span class="si tr">${IC.x}</span><b>${done.length ? abs : '—'}</b><span>غائبة</span></div></div>
@@ -2073,6 +2073,9 @@ const ACT = {
   openAttCls: el => { attDraft = null; go({v:'attcls', id:el.dataset.id}); },
   dashCls: el => { attDate = todayISO(); attDraft = null; openIn('att', {v:'attcls', id:el.dataset.id}); },
   dashWeek: () => { wk = {start:weekStartOf(todayISO()), only3:false}; openIn('att', {v:'week'}); },
+  discForm: () => { rp = rpPreset('month'); return pdfDisc(); },
+  attRepForm: () => { rp = rpPreset('month'); return pdfAttRep(); },
+  startAtt: () => { attDate = todayISO(); attDraft = null; tabTo('att', true); },
   monthForm: () => { rp = rpPreset('month'); return pdfFrequent(); },
   dashMonth: () => { rpMode = 'att'; rp = rpPreset('month'); openIn('att', {v:'report'}); },
   hpick: el => { const i = el.parentElement.querySelector('input'); if (i) hpOpen(i); },
