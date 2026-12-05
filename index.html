@@ -680,7 +680,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.0.0', APP_BUILD = '2026-11-29';
+const APP_VERSION = '4.0.1', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -2093,8 +2093,22 @@ function matchStudent(it) {
   const nid = cleanNid(it.nid || '');
   if (nid) { const s = S.students.find(x => x.nid && x.nid === nid); if (s) return s; }
   const n = norm(it.name || ''); if (!n) return null;
-  const hits = S.students.filter(x => norm(x.name) === n); return hits.length === 1 ? hits[0] : null;
+  const hits = S.students.filter(x => norm(x.name) === n); if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return null;
+  /* اسم مختصر من كشف ورقي (مثل «تالين جميل»): كل كلماته موجودة في اسم طالبة واحدة فقط */
+  const q = nameToks(it.name); if (q.length < 2) return null;
+  /* تلميح الفصل من الكشف (مثل «عام3» أو «إدارة1» أو «كبيرات») يحصر البحث في فصله إن وُجد */
+  let pool = S.students;
+  if (it.cls) { const h = norm(it.cls).replace(/[^\u0600-\u06FF0-9]/g, ''), num = (h.match(/\d+/) || [''])[0], word = h.replace(/\d+/g, '').replace(/^ال/, '').slice(0, 3);
+    const cids = new Set(S.classes.filter(c => { const cn = norm(c.name).replace(/[^\u0600-\u06FF0-9]/g, ''); return (!word || cn.includes(word)) && (!num || (cn.match(/\d+/g) || []).includes(num)); }).map(c => c.id));
+    if (cids.size) pool = S.students.filter(x => cids.has(x.classId)); }
+  const sub = pool.filter(x => { const t = nameToks(x.name); return q.every(w => t.includes(w)); });
+  if (sub.length === 1) return sub[0];
+  if (sub.length > 1) return null;
+  const fl = pool.filter(x => { const t = nameToks(x.name); return t[0] === q[0] && t[t.length - 1] === q[q.length - 1]; });
+  return fl.length === 1 ? fl[0] : null;
 }
+function nameToks(n) { return norm(n).replace(/عبد\s+/g, 'عبد').replace(/[^\u0600-\u06FF\s]/g, ' ').split(/\s+/).filter(w => w && !['بنت','بن','ابن','بنت.'].includes(w)).map(w => w.replace(/^ال(?=..)/, '')); }
 async function readImport(file) {
   try {
     const d = JSON.parse(await file.text());
