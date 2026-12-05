@@ -694,7 +694,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.1.0', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.1.1', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -992,13 +992,30 @@ async function renderLock() {
         <label class="field">تأكيد الرمز<input id="pin2" type="password" inputmode="numeric" autocomplete="off" minlength="6" required></label>
         <p class="err" id="lockErr"></p><button class="btn primary" type="submit">إنشاء الرمز والدخول</button></form>`;
 }
+/* مرة واحدة: أسماء الفصول بدون كلمة «عام» — ثاني 1..4، ثاني إدارة، ثاني كبيرات. الاسم القديم يُحفظ في oldName */
+function trackName(n) {
+  const t = String(n || '').replace(/\s+/g, ' ').trim(), num = (t.match(/\d+/) || [''])[0];
+  if (/كبيرات/.test(t)) return 'ثاني كبيرات';
+  if (/[إا]دار/.test(t)) return 'ثاني إدارة';
+  if (/(^|[\s(/])عام([\s)/]|$)/.test(t) && num) return 'ثاني ' + num;
+  return null;
+}
+async function renameTracks() {
+  try {
+    if (await raw.get('meta', 'clsRename1')) return;
+    const plan = S.classes.map(c => ({c, n:trackName(c.name)})).filter(x => x.n && x.n !== x.c.name);
+    if (new Set(plan.map(x => x.n)).size !== plan.length) return;
+    for (const x of plan) { const r = Object.assign({}, x.c, {name:x.n, oldName:x.c.name}); await db.put('classes', r); Object.assign(x.c, r); }
+    await raw.put('meta', {id:'clsRename1', at:Date.now(), n:plan.length});
+  } catch (e) { console.error(e); }
+}
 async function enter() {
   unlocked = true; armBack();
   await migratePlain();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   const seeded = await db.get('meta', 'seed');
   if (!seeded) await seedDemo();
-  await loadAll(); applyTheme(); nav = [{v:'home'}]; $('#bar').hidden = false; $('#tabbar').hidden = false; render();
+  await loadAll(); await renameTracks(); applyTheme(); nav = [{v:'home'}]; $('#bar').hidden = false; $('#tabbar').hidden = false; render();
 }
 
 /* ---------- الصور ---------- */
