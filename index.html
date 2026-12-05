@@ -516,6 +516,20 @@ body:has(.stickybar) main.wrap{padding-bottom:calc(160px + env(safe-area-inset-b
 .stickybar .btn{white-space:nowrap;font-size:.9375rem;padding-inline:var(--s3)}
 #toast{font-size:.875rem;padding:var(--s2) var(--s4);max-width:min(92vw,420px)}
 .atog .name{font-size:.9375rem;line-height:1.45}
+/* الرصد في نور */
+.nrlist .nrow{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);min-height:56px}
+.nrlist .nrow:last-child{border-bottom:0}
+.nrlist .nrow.done{background:color-mix(in srgb,var(--ok) 6%,var(--surface))}
+.nrlist .nrc{display:grid;place-items:center;min-width:32px;min-height:44px}
+.nrlist .nrc input{width:22px;height:22px;accent-color:var(--accent)}
+.nrlist .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.nrlist .name{font-weight:600;font-size:.9375rem;overflow-wrap:anywhere}
+.nrlist .sub{font-size:.78rem;color:var(--muted)} .nrlist .okc{color:var(--ok);font-weight:600} .nrlist .bdc{color:var(--danger);font-weight:600}
+.nrlist .nrn{color:var(--ink)}
+.nrlist .nra{display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding-top:6px;flex:none}
+.nrlist .nra .stb{border:0;min-height:34px;padding:2px 10px;font:inherit;font-size:.75rem;font-weight:600}
+.nrlist .nra .lnk{min-height:30px;font-size:.75rem}
+.nrg{background:var(--surface-2);color:var(--muted);font-size:.8rem;font-weight:600;padding:6px 14px;border-bottom:1px solid var(--line)}
 /* ===== Polish v5 ===== */
 :root{--pend:#9A5200;--muted:#5E565C}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--pend:#F0B060;--muted:#B9ADB3} }
@@ -680,7 +694,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.0.1', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.1.0', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -915,7 +929,7 @@ const lockMin = () => S.prefs.autoLock == null ? 5 : Number(S.prefs.autoLock);
 async function loadAll() {
   [S.classes, S.students, S.excuses] = await Promise.all([db.all('classes'), db.all('students'), db.all('excuses')]);
   S.classes.sort((a, b) => a.created - b.created);
-  const allAtt = await db.all('att'); S.att = allAtt.filter(a => !a.kind); S.wnotes = allAtt.filter(a => a.kind === 'wnote'); S.drafts = allAtt.filter(a => a.kind === 'draft'); S.logs = allAtt.filter(a => a.kind === 'log');
+  const allAtt = await db.all('att'); S.att = allAtt.filter(a => !a.kind); S.wnotes = allAtt.filter(a => a.kind === 'wnote'); S.drafts = allAtt.filter(a => a.kind === 'draft'); S.logs = allAtt.filter(a => a.kind === 'log'); S.noor = new Map(allAtt.filter(a => a.kind === 'noor').map(r => [r.id, r]));
   const m = await db.get('meta', 'seed'); S.demo = !!(m && m.demo);
   S.school = (await raw.get('meta', 'school')) || {};
   S.prefs = (await raw.get('meta', 'prefs')) || {};
@@ -945,7 +959,7 @@ window.addEventListener('popstate', () => {
   else if (unlocked) toast('اضغطي رجوع مرة أخرى للخروج');
 });
 const TABROOT = {home:'home', att:'att', exc:'exc', studs:'studs', settings:'settings'};
-const tabOfView = top => top.tab || ({diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
+const tabOfView = top => top.tab || ({noor:'att', diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
 let curTab = 'home'; const stacks = {};
 function tabTo(t, fresh) {
   armBack(); nav[nav.length - 1].y = window.scrollY;
@@ -1083,7 +1097,7 @@ function render() {
   if (nav.length === 1) curTab = 'home'; else if (nav[1].tab) curTab = nav[1].tab; else { curTab = tabOfView(nav[1]); nav[1].tab = curTab; }
   const tab = curTab;
   document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
+  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
 }
 const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const TOOLS = [['openAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
@@ -1152,6 +1166,7 @@ function dashHTML() {
   if (allDone && S.classes.length) rem.push(['dashOfficial', 'اطبعي كشف حضور وغياب طلاب المدرسة']);
   if (new Date(t + 'T12:00:00').getDay() === 4) rem.push(['dashWeek', 'الخميس: سلّمي الحصر الأسبوعي للوكيلة']);
   if (hp && hp.d >= 27) rem.push(['dashMonth', 'نهاية الشهر: جهّزي حصر كثيرات الغياب']);
+  { const un = noorUnmarked(); if (un) rem.push(['openNoor', un === 1 ? 'غياب واحد لم يُرصد في نور' : un + ' غياب لم يُرصد في نور']); }
   if (!S.prefs.termStart) rem.push(['settings', 'حدّدي بداية الفترة الدراسية لاحتساب رقم الأسبوع']);
   if (!S.school.wakila) rem.push(['settings', 'أضيفي اسم الوكيلة لتظهر في الاستمارات']);
   const lb = S.lastBackup, bd = backupDays();
@@ -1383,6 +1398,7 @@ function vAtt() {
     ${recs.length ? `<div class="tools ctools">${recs.map(r => { const n = r.rec ? Object.keys(r.rec.absent || {}).length : 0, dr = !r.rec && S.drafts.some(d => d.id === 'draft|' + attDate + '|' + r.c.id);
       const [cl, ic, lb] = r.rec ? (n ? ['to', IC.users, n + ' غائبة'] : ['tg', IC.att, 'حاضرات ✓']) : dr ? ['tgo', IC.edit, 'مسودة'] : ['tz', IC.att, 'لم يُحضَّر'];
       return `<button class="tool ${r.rec ? 'done' : ''}" data-act="openAttCls" data-id="${r.c.id}" aria-label="${esc(r.c.name)}، ${lb}"><span class="ti ${cl}">${ic}</span><span class="nm">${esc(shortCls(r.c))}</span><span class="cs ${cl}">${lb}</span></button>`; }).join('')}</div>` : '<div class="empty">' + IC.users + '<span>أضيفي الفصول أولاً من قسم الطالبات.</span></div>'}</section>
+    ${noorCard()}
     <section class="hsec"><div class="shead"><h3>أدوات الحضور</h3></div><div class="tools">${ATOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}" ${a === 'pdfDaily' && !done.length ? 'disabled' : ''}><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>`;
 }
 let attFilter = 'all', aq = '', attHist = [], draftT = null;
@@ -1590,13 +1606,117 @@ async function vDiag() {
     <section class="group"><h2>${IC.check || IC.shield} سلامة البيانات</h2><p class="sub">يفك تشفير كل سجل ويتأكد من الروابط بين البيانات، بدون تعديل أي شيء.</p>${chk}
     <button class="btn" id="chkBtn" data-act="runCheck">${diagRes ? 'إعادة الفحص' : 'فحص سلامة البيانات'}</button></section>`;
 }
+/* ---------- الرصد في نظام نور ----------
+   كشف عمل يساعد الإدارية على رصد الغياب في نور بنفسها. لا يوجد ربط بنظام نور.
+   حالة الرصد تُحفظ في سجلات مستقلة (kind:'noor') حتى لا تتأثر بإعادة حفظ التحضير. */
+let nr = null;
+function noorInit() { if (!nr) { const t = todayISO(); nr = {k:'month', from:hijriMonthStart(t), to:t, cls:'all', st:'un', sort:'cls', sel:new Set()}; } }
+const noorKey = (date, sid) => 'noor|' + date + '|' + sid;
+const noorRec = k => { const p = k.split('|'); return {id:k, kind:'noor', date:p[1], sid:p[2], at:0, note:''}; };
+const anyExcuseOn = (sid, date) => S.excuses.find(e => e.studentId === sid && e.date <= date && endOf(e) >= date);
+const EXST = {ok:'معتمد', pending:'معلّق', rejected:'مرفوض'};
+function noorAll(from, to) {
+  const out = [];
+  for (const a of S.att) {
+    if (a.kind || (from && a.date < from) || (to && a.date > to)) continue;
+    const c = cls(a.classId);
+    for (const sid of Object.keys(a.absent || {})) {
+      const s = stu(sid); if (!s) continue;
+      const own = (a.absent[sid] || {}).reason, eff = effReason(sid, a.date, own), ex = anyExcuseOn(sid, a.date), key = noorKey(a.date, sid), m = S.noor.get(key);
+      out.push({key, date:a.date, sid, s, c, cid:a.classId, type:eff === 'none' ? 'بدون عذر' : 'بعذر', reason:eff === 'none' ? '—' : absName(eff), ex:ex ? EXST[ex.status || 'ok'] || 'معتمد' : 'لا يوجد', exSt:ex ? (ex.status || 'ok') : '', at:m && m.at || 0, note:m && m.note || ''});
+    }
+  }
+  return out;
+}
+function noorRows(ignoreSt) {
+  noorInit();
+  let rows = noorAll(nr.from, nr.to);
+  if (nr.cls !== 'all') rows = rows.filter(r => r.cid === nr.cls);
+  if (!ignoreSt) rows = rows.filter(r => nr.st === 'all' || (nr.st === 'done' ? r.at : !r.at));
+  const ci = id => S.classes.findIndex(c => c.id === id), byName = (a, b) => a.s.name.localeCompare(b.s.name, 'ar');
+  rows.sort(nr.sort === 'date' ? (a, b) => a.date.localeCompare(b.date) || ci(a.cid) - ci(b.cid) || byName(a, b)
+    : nr.sort === 'name' ? (a, b) => byName(a, b) || a.date.localeCompare(b.date)
+    : (a, b) => ci(a.cid) - ci(b.cid) || byName(a, b) || a.date.localeCompare(b.date));
+  return rows;
+}
+/* غياب آخر 30 يوماً غير مرصود (للمهام والبطاقة) */
+function noorUnmarked() { const t = todayISO(); return noorAll(addDays(t, -30), t).filter(r => !r.at).length; }
+function noorCard() {
+  if (!S.att.length) return '';
+  const un = noorUnmarked();
+  return `<button class="formcard" data-act="openNoor"><span class="fic">${IC.check || IC.file}</span><span class="txt"><b>الرصد في نظام نور</b><span>${un ? un + ' غياب لم يُرصد بعد (آخر 30 يوماً)' : 'كل الغياب مرصود ✓'}</span></span>${IC.chev}</button>`;
+}
+async function noorSet(keys, on) {
+  if (!keys.length) return toast('حدّدي الغياب أولاً');
+  let n = 0, already = 0;
+  try {
+    for (const k of keys) {
+      const r = Object.assign({}, S.noor.get(k) || noorRec(k));
+      if (on && r.at) { already++; continue; }
+      if (!on && !r.at) continue;
+      r.at = on ? Date.now() : 0; await db.put('att', r); S.noor.set(k, r); n++;
+    }
+  } catch (e) { toast('تعذر الحفظ. ' + (n ? 'حُفظ ' + n + ' فقط، ' : '') + 'أعيدي المحاولة'); nr.sel.clear(); return vNoor(); }
+  nr.sel.clear(); vNoor();
+  toast(on ? (n ? 'تم تسجيل رصد ' + n + ' غياب' : '') + (already ? (n ? ' · ' : '') + already + ' مرصود من قبل (تُرك كما هو)' : '') : 'أُلغي رصد ' + n + ' غياب');
+}
+function noorBar() { const b = $('#nrBar'); if (!b) return; const n = nr.sel.size; b.querySelector('[data-act=nrMarkSel] .n').textContent = n ? '(' + n + ')' : ''; b.querySelectorAll('[data-need]').forEach(x => x.disabled = !n); }
+function vNoor() {
+  noorInit(); $('#barTitle').textContent = 'الرصد في نظام نور';
+  if (nav[nav.length - 1].v !== 'noor') return;
+  const all = noorRows(true), rows = noorRows(), un = all.filter(r => !r.at).length, dn = all.length - un;
+  [...nr.sel].forEach(k => { if (!rows.some(r => r.key === k)) nr.sel.delete(k); });
+  const P = [['today','اليوم'],['week','هذا الأسبوع'],['month','هذا الشهر'],['all','الكل']];
+  const hd = d => { const p = hParts(d); return p ? p.d + ' ' + p.m : d; };
+  let lastG = '';
+  const items = rows.map(r => {
+    const g = nr.sort === 'date' ? hijri(r.date) + ' · ' + dayName(r.date) : nr.sort === 'cls' ? (r.c ? r.c.name : 'فصل محذوف') : '';
+    const head = g && g !== lastG ? `<div class="nrg">${esc(g)}</div>` : ''; lastG = g || lastG;
+    return head + `<div class="nrow ${r.at ? 'done' : ''}"><label class="nrc"><input type="checkbox" class="nrChk" data-k="${esc(r.key)}" ${nr.sel.has(r.key) ? 'checked' : ''} aria-label="تحديد ${esc(r.s.name)}"></label>
+      <div class="txt"><span class="name">${esc(r.s.name)}</span><span class="sub">${nr.sort === 'cls' ? '' : esc(r.c ? shortCls(r.c) : '') + ' · '}${esc(hd(r.date))} · <b class="${r.type === 'بعذر' ? 'okc' : 'bdc'}">${r.type}</b>${r.reason !== '—' ? ' · ' + esc(r.reason) : ''} · العذر: ${r.ex}</span>${r.note ? `<span class="sub nrn">${esc(r.note)}</span>` : ''}</div>
+      <div class="nra"><button class="stb ${r.at ? 'ok' : 'pend'}" data-act="nrMark" data-k="${esc(r.key)}" data-on="${r.at ? '0' : '1'}" aria-label="${r.at ? 'مرصود، اضغطي للإلغاء' : 'تسجيل الرصد'}">${r.at ? '✓ مرصود ' + esc(hd(isoOf(new Date(r.at)))) : 'تم الرصد'}</button><button class="lnk" data-act="nrNote" data-k="${esc(r.key)}">${r.note ? 'الملاحظة' : '+ ملاحظة'}</button></div></div>`;
+  }).join('');
+  $('#view').innerHTML = `<p class="sub">كشف يساعدك ترصدين الغياب في نور بنفسك، ثم تعلّمين عليه هنا. لا يوجد ربط مباشر بنظام نور.</p>
+    <div class="chips">${P.map(([k, l]) => `<button class="chipbtn ${nr.k === k ? 'on' : ''}" data-act="nrPreset" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="daterow"><div class="field">من${hdate('nrFrom', nr.from === '2000-01-01' ? (S.att.map(a => a.date).sort()[0] || todayISO()) : nr.from)}</div><div class="field">إلى${hdate('nrTo', nr.to)}</div></div>
+    <div class="daterow"><label class="field">الفصل<select id="nrCls"><option value="all">كل الفصول</option>${S.classes.map(c => `<option value="${c.id}" ${nr.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label class="field">الترتيب<select id="nrSort">${[['cls','الفصل ثم الاسم'],['date','التاريخ'],['name','الاسم']].map(([k, l]) => `<option value="${k}" ${nr.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="seg3" role="group" aria-label="حالة الرصد">${[['un','غير مرصود', un],['done','مرصود', dn],['all','الكل', all.length]].map(([k, l, n]) => `<button class="${nr.st === k ? 'on' : ''}" data-act="nrSt" data-st="${k}" aria-pressed="${nr.st === k}">${l} (${n})</button>`).join('')}</div>
+    <div class="actions"><button class="btn small grow" data-act="nrPdf" ${rows.length ? '' : 'disabled'}>${IC.print} طباعة A4</button><button class="btn small grow" data-act="nrXlsx" ${rows.length ? '' : 'disabled'}>${IC.file} Excel</button></div>
+    ${rows.length ? `<div class="srows nrlist">${items}</div>` : `<div class="empty">${IC.check || IC.file}<span>${all.length ? (nr.st === 'un' ? 'كل الغياب في هذه الفترة مرصود ✓' : 'لا يوجد غياب مرصود في هذه الفترة.') : 'لا يوجد غياب مسجّل في هذه الفترة.'}</span></div>`}
+    ${rows.length ? `<div class="stickybar two" id="nrBar"><button class="btn primary" data-act="nrMarkSel" data-need>تم الرصد للمحدد <span class="n"></span></button><button class="btn" data-act="nrAll">${rows.every(r => nr.sel.has(r.key)) ? 'إلغاء التحديد' : 'تحديد الكل'}</button></div>
+    <div class="actions"><button class="btn small danger" data-act="nrUnmarkSel" data-need>إلغاء رصد المحدد</button></div>` : ''}`;
+  hlabelAll(); noorBar();
+}
+function noorFilterLabel() { return (nr.from === nr.to ? hijri(nr.from) : 'من ' + hijri(nr.from === '2000-01-01' ? (S.att.map(a => a.date).sort()[0] || nr.to) : nr.from) + ' إلى ' + hijri(nr.to)) + '   ·   ' + ({un:'غير المرصود', done:'المرصود', all:'الكل'}[nr.st]) + (nr.cls !== 'all' && cls(nr.cls) ? '   ·   ' + cls(nr.cls).name : ''); }
+async function noorPDF() {
+  const rows = noorRows(); if (!rows.length) return toast('لا يوجد غياب في هذا الكشف');
+  toast('جارٍ تجهيز الكشف…');
+  const d = await makeDoc('كشف الغياب للرصد في نظام نور', noorFilterLabel(), bothSchools());
+  let y = d.page();
+  const groups = []; for (const r of rows) { const g = r.c ? r.c.name : 'فصل محذوف'; let G = groups.find(x => x.g === g); if (!G) groups.push(G = {g, rows:[]}); G.rows.push(r); }
+  for (const G of groups) {
+    y = await d.section(y, G.g + '  (' + G.rows.length + ')');
+    y = await d.table(y, ['م', 'اسم الطالبة', 'التاريخ', 'نوع الغياب', 'السبب', 'العذر', 'الرصد'], [50, 330, 170, 120, 130, 110],
+      G.rows.map((r, i) => { const p = hParts(r.date); return [String(i + 1), {t:r.s.name, b:true}, (p ? p.d + ' ' + p.m : r.date), r.type, r.reason, r.ex, r.at ? '✓' : '']; }));
+    y += 10;
+  }
+  y = await d.note(y, 'الإجمالي: ' + rows.length + ' غياب   ·   مرصود: ' + rows.filter(r => r.at).length + '   ·   غير مرصود: ' + rows.filter(r => !r.at).length);
+  await d.sign(y); await d.flush();
+  fileReady('كشف الرصد في نور ' + todayISO() + '.pdf', d.blob(), 'pdf');
+}
+function noorXlsx() {
+  const rows = noorRows(); if (!rows.length) return toast('لا يوجد غياب في هذا الكشف');
+  xlsxOut('كشف الرصد في نور ' + todayISO(), [['الفصل', 'اسم الطالبة', 'السجل المدني', 'التاريخ الهجري', 'التاريخ الميلادي', 'اليوم', 'نوع الغياب', 'سبب الغياب', 'حالة العذر', 'حالة الرصد', 'تاريخ الرصد', 'ملاحظات']]
+    .concat(rows.map(r => [r.c ? r.c.name : '', r.s.name, r.s.nid || '', hijri(r.date), r.date, dayName(r.date), r.type, r.reason, r.ex, r.at ? 'مرصود' : 'غير مرصود', r.at ? isoOf(new Date(r.at)) : '', r.note])));
+}
 async function vSettings() {
   $('#barTitle').textContent = 'المزيد';
   let used = '';
   try { const e = await navigator.storage.estimate(); if (e && e.usage != null) used = (e.usage / 1048576).toFixed(1) + ' م.ب'; } catch (e) {}
   if (nav[nav.length - 1].v !== 'settings') return;
   const sc = S.school;
-  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
+  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openNoor">${IC.check || IC.file}<span>الرصد في نظام نور</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
     <section class="group"><h2>${IC.school} بيانات المدرسة</h2>
     <p class="sub">تظهر في الرئيسية وفي رأس كل ورقة مطبوعة وخانة التوقيع.</p>
     <form id="schoolForm" style="display:flex;flex-direction:column;gap:12px">
@@ -2275,7 +2395,7 @@ const ACT = {
   settings: () => tabTo('settings'),
   navHome: () => tabTo('home'),
   openStuds: () => tabTo('studs'),
-  lock: async () => { try { await flushDraft(); } catch (e) {} S.classes = []; S.students = []; S.excuses = []; S.att = []; S.wnotes = []; S.drafts = []; S.logs = []; attDraft = null; renderLock(); },
+  lock: async () => { try { await flushDraft(); } catch (e) {} S.classes = []; S.students = []; S.excuses = []; S.att = []; S.wnotes = []; S.drafts = []; S.logs = []; S.noor = new Map(); attDraft = null; renderLock(); },
   askReset: () => confirmBox('نسيان رمز الدخول', 'لا يمكن فتح البيانات بدون الرمز. المتاح هو مسح كل ما في هذا الجهاز والبدء من جديد، ثم استعادة نسخة احتياطية إن كنتِ تتذكرين رمزها.', 'مسح كل شيء والبدء من جديد', async () => { for (const s of STORES) await raw.clear(s); await renderLock(); }),
   openClass: el => { if (!$('#modal').hidden) closeModal(); if (curTab === 'home') openIn('studs', {v:'cls', id:el.dataset.id}); else go({v:'cls', id:el.dataset.id}); },
   openStudent: el => { if (curTab === 'home') openIn('studs', {v:'stu', id:el.dataset.id}); else go({v:'stu', id:el.dataset.id}); },
@@ -2354,6 +2474,18 @@ const ACT = {
   pdfReport: () => reportPDF(),
   openReport: () => openIn('settings', {v:'report'}),
   openDiag: () => openIn('settings', {v:'diag'}),
+  openNoor: () => { noorInit(); openIn('att', {v:'noor'}); },
+  nrPreset: el => { const t = todayISO(), k = el.dataset.k; nr.k = k; nr.sel.clear();
+    if (k === 'today') { nr.from = nr.to = t; } else if (k === 'week') { nr.from = weekStartOf(t); nr.to = t; } else if (k === 'month') { nr.from = hijriMonthStart(t); nr.to = t; } else if (k === 'all') { nr.from = '2000-01-01'; nr.to = t; }
+    vNoor(); },
+  nrSt: el => { nr.st = el.dataset.st; nr.sel.clear(); vNoor(); },
+  nrAll: () => { const rows = noorRows(); const all = rows.length && rows.every(r => nr.sel.has(r.key)); nr.sel.clear(); if (!all) rows.forEach(r => nr.sel.add(r.key)); vNoor(); },
+  nrMark: el => noorSet([el.dataset.k], el.dataset.on === '1'),
+  nrMarkSel: () => noorSet([...nr.sel], true),
+  nrUnmarkSel: () => confirmBox('إلغاء الرصد', 'سيرجع ' + nr.sel.size + ' غياب إلى «غير مرصود». استخدميها فقط إذا سجّلتِ الرصد بالخطأ.', 'إلغاء الرصد', () => noorSet([...nr.sel], false)),
+  nrNote: el => { const k = el.dataset.k, r = S.noor.get(k), row = noorRows(true).find(x => x.key === k);
+    openModal(sheetHead('ملاحظة الرصد') + (row ? `<p class="sub">${esc(row.s.name)} · ${esc(hijri(row.date))}</p>` : '') + `<form id="noorNoteForm" data-k="${esc(k)}"><label class="field">الملاحظة<textarea id="nrNote" maxlength="200">${esc(r && r.note || '')}</textarea></label><button class="btn primary" type="submit">حفظ</button></form>`); },
+  nrPdf: () => noorPDF(), nrXlsx: () => noorXlsx(),
   runCheck: async () => { const b = $('#chkBtn'); if (b) { b.disabled = true; b.textContent = 'جارٍ الفحص…'; } diagRes = await integrityCheck(); if (nav[nav.length - 1].v === 'diag') vDiag(); },
   rpPreset: el => { rp = rpPreset(el.dataset.k); const f = $('#rpFrom'), t = $('#rpTo'); if (f) f.value = rp.from; if (t) t.value = rp.to; hlabelAll(); rpBody(); },
   rmPhoto: el => { if (!fp) return; const p = fp.list.splice(+el.dataset.i, 1)[0]; if (p && p.id) fp.removed.push(p.id); renderFormPhotos(); },
@@ -2401,11 +2533,15 @@ document.addEventListener('input', e => {
     if (e.target.id === 'exDate') di.dataset.prev = a;
     if (a) $('#exDays').value = schoolDays(a, b);
   }
+  else if (e.target.id === 'nrFrom' || e.target.id === 'nrTo') { nr.from = $('#nrFrom').value; nr.to = $('#nrTo').value; if (nr.to < nr.from) nr.to = nr.from; nr.k = 'custom'; nr.sel.clear(); vNoor(); }
   else if (e.target.id === 'rpFrom' || e.target.id === 'rpTo') { rp = {k:'custom', from:$('#rpFrom').value, to:$('#rpTo').value}; rpBody(); }
 });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('tasks')) { try { localStorage.setItem('tasksOpen', e.target.open ? '1' : '0'); } catch (x) {} } }, true);
 document.addEventListener('change', async e => {
   if (e.target.id === 'pfFont') { document.documentElement.style.setProperty('--fs', e.target.value); }
+  if (e.target.id === 'nrCls') { nr.cls = e.target.value; nr.sel.clear(); vNoor(); return; }
+  if (e.target.id === 'nrSort') { nr.sort = e.target.value; vNoor(); return; }
+  if (e.target.classList && e.target.classList.contains('nrChk')) { const k = e.target.dataset.k; if (e.target.checked) nr.sel.add(k); else nr.sel.delete(k); noorBar(); return; }
   if (e.target.id === 'ecat') { exf.cat = e.target.value; exf.lim = 60; excList(); return; }
   if (e.target.classList && e.target.classList.contains('absReason') && attDraft) { const a = attDraft.absent[e.target.dataset.id]; if (a) { a.reason = e.target.value; attDraft.dirty = true; saveDraftSoon(); renderAttRows(); } return; }
   if (e.target.id === 'bCatAll' && bp) { syncBatch(); bp.rows.forEach(o => o.cat = e.target.value); renderBatch(); return; }
@@ -2483,6 +2619,9 @@ document.addEventListener('submit', async e => {
       if (n.length < 6) return $('#pinErr').textContent = 'الرمز الجديد يجب أن يكون 6 خانات على الأقل.';
       if (weakPin(n)) return $('#pinErr').textContent = 'هذا الرمز سهل التخمين (تكرار أو تسلسل). اختاري رمزاً آخر.';
       await wrapKey(n); closeModal(); toast('تم تغيير رمز الدخول');
+    } else if (f.id === 'noorNoteForm') {
+      const k = f.dataset.k, r = S.noor.get(k) || noorRec(k); r.note = $('#nrNote').value.trim().slice(0, 200);
+      try { await db.put('att', r); S.noor.set(k, r); closeModal(); vNoor(); toast('حُفظت الملاحظة'); } catch (err) { toast('تعذر الحفظ، أعيدي المحاولة'); }
     } else if (f.id === 'restoreForm') { await runRestore();
     } else if (f.id === 'nameForm') {
       const v = $('#nameInput').value.replace(/\s+/g, ' ').trim(), kind = f.dataset.kind; if (!v) return;
