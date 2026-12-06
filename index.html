@@ -708,7 +708,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.4.2', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.4.3', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1462,8 +1462,8 @@ function homeList() {
     const lb = S.lastBackup;
     const bd = backupDays();
     if (false) h += `<div class="notice"><span>${lb ? 'مرّ أكثر من ' + periodWord(bd) + ' على آخر نسخة احتياطية.' : 'لم تُحفظ أي نسخة احتياطية بعد.'} احفظي نسخة الآن حتى لا تضيع البيانات إن تغيّر الجوال.</span><button class="btn small" data-act="backup">حفظ نسخة احتياطية</button></div>`;
-    h += `<section class="hsec"><div class="shead"><h3>الفصول <span class="n">${S.classes.length}</span></h3><button class="lnk" data-act="addClass">${IC.plus} فصل</button></div>`;
-    h += S.classes.length ? `<div class="ccards">${S.classes.map(classItem).join('')}</div></section>` : `<div class="empty">${IC.users}<span>لا توجد فصول بعد. ابدئي بإضافة فصل، ثم أضيفي طالباته دفعة واحدة.</span></div></section>`;
+    /* الفصول تظهر مرة واحدة فقط: في «تحضير اليوم» أعلى الرئيسية. ملفات الفصول في تبويب الطالبات. */
+    if (!S.classes.length) h += `<section class="hsec"><div class="shead"><h3>الفصول</h3><button class="lnk" data-act="addClass">${IC.plus} فصل</button></div><div class="empty">${IC.users}<span>لا توجد فصول بعد. ابدئي بإضافة فصل، ثم أضيفي طالباته دفعة واحدة.</span></div></section>`;
   } else if (qd) {
     const ex = searchExcuses();
     h += `<div class="sec-title"><h2>أعذار ${esc(hijri(qd) || qd)}</h2>${ex.length ? `<button class="btn small" data-act="pdfDate">${IC.pdf} تصدير PDF</button>` : ''}</div>`;
