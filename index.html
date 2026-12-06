@@ -704,7 +704,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.3.1', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.3.2', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1044,9 +1044,12 @@ async function sySpace() { return syHex(await crypto.subtle.digest('SHA-256', ne
 async function syDocId(s, id) { return syHex(await crypto.subtle.sign('HMAC', syMac, new TextEncoder().encode(s + '|' + id))).slice(0, 40); }
 async function syQ() { const q = await raw.get('meta', 'syncq'); return q && Array.isArray(q.list) ? q.list : []; }
 async function sySetQ(list) { await raw.put('meta', {id:'syncq', list}); }
+/* كل تعديل على طابور الرفع يمر بالدور، حتى لا تضيع إضافة عند حفظ عدة سجلات في نفس اللحظة */
+let syQLock = Promise.resolve();
+function syQMod(fn) { const p = syQLock.then(async () => { const q = await syQ(); const r = await fn(q); await sySetQ(r || q); }); syQLock = p.catch(() => {}); return p; }
 async function syncQueue(s, id, v) {
   if (!SY || syApplying || !id || syNoSync(s, id) || (v && v.kind === 'draft')) return;
-  try { const q = (await syQ()).filter(x => !(x.s === s && x.id === id)); q.push({s, id, at:Date.now()}); await sySetQ(q); } catch (e) {}
+  try { await syQMod(q => { q = q.filter(x => !(x.s === s && x.id === id)); q.push({s, id, at:Date.now()}); return q; }); } catch (e) {}
   clearTimeout(syFlushT); syFlushT = setTimeout(() => syRun(false), 1500);
 }
 async function syAuth() {
@@ -1065,23 +1068,41 @@ async function syFetch(url, body) {
   if (!r.ok) throw new Error('fs ' + r.status);
   return r.json();
 }
-/* رفع: يقرأ القيمة الحالية لكل سجل في الطابور، يشفّرها بمفتاح المزامنة، ويرفعها دفعات ≤ ~3 م.ب */
+/* رفع: يقرأ القيمة الحالية لكل سجل في الطابور، يشفّرها بمفتاح المزامنة، ويرفعها دفعات ≤ ~3 م.ب.
+   حد المستند في Firestore 1 م.ب، فالسجل الكبير (صورة عذر) يُقسَّم إلى أجزاء بجانبه.
+   الترتيب: الفصول والطالبات والتحضير أولاً، والصور أخيراً. السجل الذي يرفضه الخادم لا يوقف البقية. */
+const SY_PART = 700000, SY_ORDER = {classes:0, students:1, att:2, excuses:3, images:4};
+async function syWrites(space, it) {
+  const v = await db.get(it.s, it.id);
+  const plain = JSON.stringify({s:it.s, id:it.id, v:v || null});
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = b64(await crypto.subtle.encrypt({name:'AES-GCM', iv}, syKey, new TextEncoder().encode(plain)));
+  const name = syBase().replace(SYNC_HOSTS.fs, 'projects/') + '/spaces/' + space + '/r/' + await syDocId(it.s, it.id);
+  const fields = {iv:{stringValue:b64(iv)}, at:{integerValue:String(it.at)}, dev:{stringValue:SY.dev}, del:{booleanValue:!v}}, w = [];
+  if (ct.length > SY_PART) { const n = Math.ceil(ct.length / SY_PART); for (let i = 0; i < n; i++) w.push({update:{name:name + 'p' + i, fields:{pc:{stringValue:ct.slice(i * SY_PART, (i + 1) * SY_PART)}}}}); fields.np = {integerValue:String(n)}; }
+  else fields.ct = {stringValue:ct};
+  w.push({update:{name, fields}, updateTransforms:[{fieldPath:'ts', setToServerValue:'REQUEST_TIME'}]});
+  return {w, size:ct.length};
+}
 async function syPush() {
-  let q = await syQ(); if (!q.length) return 0;
+  let q = (await syQ()).filter(x => !x.bad).sort((x, y) => (SY_ORDER[x.s] ?? 9) - (SY_ORDER[y.s] ?? 9)); if (!q.length) return 0;
   const space = await sySpace(); let sent = 0;
+  const drop = done => syQMod(cur => cur.filter(x => !done.some(d => d.s === x.s && d.id === x.id && d.at === x.at)));
   while (q.length) {
-    const batch = [], done = []; let size = 0;
+    const writes = [], done = []; let size = 0;
     for (const it of q) {
-      const v = await db.get(it.s, it.id);
-      const plain = JSON.stringify({s:it.s, id:it.id, v:v || null});
-      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = b64(await crypto.subtle.encrypt({name:'AES-GCM', iv}, syKey, new TextEncoder().encode(plain)));
-      if (batch.length && size + ct.length > 3e6) break;
-      const name = syBase().replace(SYNC_HOSTS.fs, 'projects/') + '/spaces/' + space + '/r/' + await syDocId(it.s, it.id);
-      batch.push({update:{name, fields:{iv:{stringValue:b64(iv)}, ct:{stringValue:ct}, at:{integerValue:String(it.at)}, dev:{stringValue:SY.dev}, del:{booleanValue:!v}}}, updateTransforms:[{fieldPath:'ts', setToServerValue:'REQUEST_TIME'}]});
-      done.push(it); size += ct.length; if (batch.length >= 100) break;
+      const r = await syWrites(space, it);
+      if (done.length && (size + r.size > 3e6 || writes.length + r.w.length > 400)) break;
+      writes.push(...r.w); done.push(it); size += r.size; if (done.length >= 100) break;
     }
-    await syFetch(syBase() + ':commit', {writes:batch});
-    const cur = await syQ(); await sySetQ(cur.filter(x => !done.some(d => d.s === x.s && d.id === x.id && d.at === x.at)));
+    try { await syFetch(syBase() + ':commit', {writes}); await drop(done); }
+    catch (e) {
+      if (!/^fs 4(00|13)/.test(e.message)) throw e;
+      /* دفعة مرفوضة: نرفع سجلاتها واحداً واحداً، والسجل المرفوض وحده يُعلَّم ولا يعطّل غيره */
+      for (const it of done) {
+        try { const r = await syWrites(space, it); await syFetch(syBase() + ':commit', {writes:r.w}); await drop([it]); }
+        catch (e2) { if (!/^fs 4(00|13)/.test(e2.message)) throw e2; await syQMod(cur => { cur.forEach(x => { if (x.s === it.s && x.id === it.id && x.at === it.at) x.bad = 1; }); }); }
+      }
+    }
     sent += done.length; q = q.slice(done.length);
   }
   return sent;
@@ -1094,14 +1115,21 @@ async function syPull() {
     const res = await syFetch(syBase() + '/spaces/' + space + ':runQuery', {structuredQuery:{from:[{collectionId:'r'}], where, orderBy:[{field:{fieldPath:'ts'}, direction:'ASCENDING'}], limit:200}});
     const docs = (res || []).filter(x => x.document).map(x => x.document);
     const pend = await syQ(); let last = SY.lastTs;
+    /* أجزاء السجلات الكبيرة تُجلب دفعة واحدة */
+    const need = []; for (const d of docs) { const f = d.fields || {}; if (f.np && !(f.dev && f.dev.stringValue === SY.dev)) for (let i = 0; i < Number(f.np.integerValue); i++) need.push(d.name + 'p' + i); }
+    const parts = new Map();
+    for (let i = 0; i < need.length; i += 50) { const r = await syFetch(syBase() + ':batchGet', {documents:need.slice(i, i + 50)}); for (const x of r || []) if (x.found) parts.set(x.found.name, x.found.fields && x.found.fields.pc && x.found.fields.pc.stringValue || ''); }
     syApplying = true;
     try {
       for (const d of docs) {
         const f = d.fields || {}, ts = f.ts && f.ts.timestampValue; if (ts) last = ts;
-        if (!f.ct || (f.dev && f.dev.stringValue === SY.dev)) continue;
-        let o; try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv.stringValue)}, syKey, unb64(f.ct.stringValue)))); } catch (e) { continue; }
+        if (f.dev && f.dev.stringValue === SY.dev) continue;
+        let ct = f.ct && f.ct.stringValue;
+        if (!ct && f.np) { const n = Number(f.np.integerValue), ps = []; for (let i = 0; i < n; i++) ps.push(parts.get(d.name + 'p' + i)); if (ps.some(x => !x)) continue; ct = ps.join(''); }
+        if (!ct || !f.iv) continue;
+        let o; try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv.stringValue)}, syKey, unb64(ct)))); } catch (e) { continue; }
         if (!ENC.includes(o.s) || !o.id || syNoSync(o.s, o.id)) continue;
-        const at = Number(f.at && f.at.integerValue) || 0, mine = pend.find(x => x.s === o.s && x.id === o.id);
+        const at = Number(f.at && f.at.integerValue) || 0, mine = pend.find(x => x.s === o.s && x.id === o.id && !x.bad);
         if (mine && mine.at > at) continue;
         if (o.v) await raw.put(o.s, await enc(o.v)); else await raw.del(o.s, o.id);
         got++;
@@ -1116,6 +1144,7 @@ async function syRun(manual) {
   if (!SY || syBusy || !unlocked) return; if (!navigator.onLine) { if (manual) toast('لا يوجد إنترنت. التغييرات محفوظة وستُرفع لاحقاً'); return; }
   syBusy = true;
   try {
+    if (manual) await syQMod(q => { q.forEach(x => delete x.bad); });
     await syPush(); const got = await syPull(); SY.at = Date.now(); SY.err = ''; await sySave();
     if (got) { const top = nav[nav.length - 1]; await loadAll(); if (!(top.v === 'attcls' && attDraft && attDraft.dirty) && !$('#exForm') && $('#modal').hidden) render(); if (manual || got) toast('وصلت ' + got + ' تحديثات من الجوال الآخر'); }
     else if (manual) toast('المزامنة محدّثة ✓');
@@ -1145,7 +1174,7 @@ async function syLeave() { syStop(); SY = null; syKey = syMac = null; await raw.
 async function vSync() {
   $('#barTitle').textContent = 'المزامنة بين الجوالات';
   if (nav[nav.length - 1].v !== 'sync') return;
-  const q = SY ? (await syQ()).length : 0, kv = (a, b, c) => `<div class="kv"><span>${a}</span><span${c ? ' style="color:var(--' + c + ')"' : ''}>${b}</span></div>`;
+  const qa = SY ? await syQ() : [], q = qa.filter(x => !x.bad).length, qb = qa.length - q, kv = (a, b, c) => `<div class="kv"><span>${a}</span><span${c ? ' style="color:var(--' + c + ')"' : ''}>${b}</span></div>`;
   if (!SY) {
     $('#view').innerHTML = `<section class="group"><h2>${IC.cloud} ربط جوالين بنفس السجل</h2>
       <p class="sub">كل تحضير أو عذر يُسجَّل في جوال يظهر في الجوال الآخر خلال ثوانٍ. البيانات تُشفَّر داخل الجوال قبل رفعها، والسحابة لا تستطيع قراءتها.</p>
@@ -1163,7 +1192,7 @@ async function vSync() {
   $('#view').innerHTML = `<section class="group"><h2>${IC.cloud} المزامنة مفعّلة</h2><div class="list">
     ${kv('الحالة', SY.err ? 'متوقفة مؤقتاً — ستُعاد تلقائياً' : navigator.onLine ? 'تعمل' : 'بدون إنترنت — التغييرات محفوظة', SY.err ? 'warn-ink' : 'ok')}
     ${kv('آخر مزامنة', SY.at ? new Date(SY.at).toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'}) + ' · ' + esc(hijri(isoOf(new Date(SY.at)))) : 'لم تتم بعد')}
-    ${kv('بانتظار الرفع', q ? q + ' تغيير' : 'لا شيء ✓', q ? 'warn-ink' : '')}</div>
+    ${kv('بانتظار الرفع', q ? q + ' تغيير' : 'لا شيء ✓', q ? 'warn-ink' : '')}${qb ? kv('رفضها الخادم', qb + ' سجل', 'warn-ink') : ''}${SY.err ? kv('سبب التوقف', esc(SY.err), 'warn-ink') : ''}</div>
     <div class="actions"><button class="btn primary grow" data-act="syNow">${IC.cloud} مزامنة الآن</button></div></section>
     <section class="group"><h2>${IC.link || IC.file} كود الربط للجوال الثاني</h2>
     <p class="sub">من يملك هذا الكود يستطيع قراءة السجل. أرسليه لجوالك الثاني فقط، ولا تنشريه.</p>
