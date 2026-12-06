@@ -523,6 +523,9 @@ body:has(.stickybar) main.wrap{padding-bottom:calc(160px + env(safe-area-inset-b
 .hprog{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-block:2px}
 .hprog i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .3s ease}
 .aprog{display:flex;flex-direction:column;gap:6px} .aprog .prog{height:8px}
+.aseq{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-block:4px 8px}.aseq .ap{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;color:var(--ink-2,inherit)}.aseq .ap b{color:var(--ink,inherit)}.aseq .prog{width:100%;height:5px}.aseq .lnk{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.aseq .lnk:disabled{opacity:.35}.aseq .lnk svg{width:16px;height:16px}
+.drows{display:flex;flex-direction:column;gap:8px}.drow{background:var(--surface);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.dname{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:start;font:inherit;color:inherit;width:100%}.dname .txt{display:flex;flex-direction:column;gap:4px;min-width:0}.dname .chips{display:flex;flex-wrap:wrap;gap:4px}.dacts{display:flex;flex-wrap:wrap;gap:6px}.dacts .chipbtn svg{width:15px;height:15px;vertical-align:-3px}
+.dstats.d4{grid-template-columns:repeat(4,1fr)}.dchks{display:flex;flex-direction:column;gap:6px}.dchk{display:flex;gap:10px;align-items:center;background:var(--surface);border-radius:14px;padding:10px 12px}.dchk .txt{display:flex;flex-direction:column}.dck{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-weight:700;flex:none}.dchk.ok .dck{background:var(--ok,#2e7d4f);color:#fff}
 button.s3{font:inherit;color:inherit;cursor:pointer;transition:transform .12s ease,background-color .15s ease}
 button.s3:active:not(:disabled){transform:scale(.97);background:var(--surface-2)} button.s3:disabled{cursor:default;opacity:1}
 .hdr{border:0;background:transparent;font:inherit;padding:0;text-align:start;cursor:pointer;color:inherit} .hdr u{text-underline-offset:3px;font-weight:600}
@@ -704,7 +707,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.3.2', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.4.0', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -939,13 +942,16 @@ const periodWord = n => n === 7 ? 'أسبوع' : n === 14 ? 'أسبوعين' : n
 const lockMin = () => S.prefs.autoLock == null ? 5 : Number(S.prefs.autoLock);
 async function loadAll() {
   [S.classes, S.students, S.excuses] = await Promise.all([db.all('classes'), db.all('students'), db.all('excuses')]);
-  S.classes.sort((a, b) => a.created - b.created);
   const allAtt = await db.all('att'); S.att = allAtt.filter(a => !a.kind); S.wnotes = allAtt.filter(a => a.kind === 'wnote'); S.drafts = allAtt.filter(a => a.kind === 'draft'); S.logs = allAtt.filter(a => a.kind === 'log'); S.noor = new Map(allAtt.filter(a => a.kind === 'noor').map(r => [r.id, r]));
   const m = await db.get('meta', 'seed'); S.demo = !!(m && m.demo);
   S.school = (await raw.get('meta', 'school')) || {};
   S.prefs = (await raw.get('meta', 'prefs')) || {};
   const lb = await raw.get('meta', 'lastBackup'); S.lastBackup = lb ? lb.t : 0;
+  sortClasses();
 }
+/* ترتيب العمل الإداري: الترتيب الذي تحدده من «المزيد»، وإلا ثاني 1..4 ثم الكبيرات ثم الإدارة ثم البقية بترتيب الإضافة */
+function clsRank(c) { const o = S.prefs && S.prefs.clsOrder; if (Array.isArray(o)) { const i = o.indexOf(c.id); if (i >= 0) return i; } const n = String(c.name || ''), m = n.match(/^ثاني\s*(\d+)/); if (m) return 1000 + Number(m[1]); if (/كبيرات/.test(n)) return 1100; if (/[إا]دار/.test(n)) return 1200; return 2000; }
+function sortClasses() { S.classes.sort((a, b) => clsRank(a) - clsRank(b) || (a.created || 0) - (b.created || 0)); }
 
 /* ---------- أدوات الواجهة ---------- */
 let toastT;
@@ -969,8 +975,9 @@ window.addEventListener('popstate', () => {
   else if (unlocked && nav.length > 1) { back(); armBack(); }
   else if (unlocked) toast('اضغطي رجوع مرة أخرى للخروج');
 });
+const LOGN = {call:'اتصال هاتفي', later:'تأجيل المتابعة', note:'ملاحظة'};
 const TABROOT = {home:'home', att:'att', exc:'exc', studs:'studs', settings:'settings'};
-const tabOfView = top => top.tab || ({sync:'settings', noor:'att', diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
+const tabOfView = top => top.tab || ({sync:'settings', noor:'att', day:'att', diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
 let curTab = 'home'; const stacks = {};
 function tabTo(t, fresh) {
   armBack(); nav[nav.length - 1].y = window.scrollY;
@@ -1313,14 +1320,28 @@ function render() {
   if (nav.length === 1) curTab = 'home'; else if (nav[1].tab) curTab = nav[1].tab; else { curTab = tabOfView(nav[1]); nav[1].tab = curTab; }
   const tab = curTab;
   document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, sync:vSync, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
+  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, day:vDay, sync:vSync, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
 }
 const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const TOOLS = [['startAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
   ['openAttReport','سجل الغياب','tb','cal'],['dashMonth','كثيرات الغياب','to','users'],['askUnex','التواصل','tg','phone'],
   ['openExc','أرشيف الأعذار','tb','folder'],['openReport','التقارير','tp','bars'],['openAsk','المساعد الذكي','tg','spark']];
-function todayState() {
-  const t = todayISO(), recs = S.classes.map(c => ({c, rec:attOf(t, c.id), n:stuOf(c.id).length})), done = recs.filter(r => r.rec), pend = recs.filter(r => !r.rec && r.n);
+/* كل ما في «مهام اليوم» محسوب من سجلات التحضير المعتمدة نفسها: لا إدخال مرتين ولا أرقام مخزنة */
+const dayLogs = (t, sid) => S.logs.filter(l => l.sid === sid && l.type !== 'note' && isoOf(new Date(l.at)) >= t);
+function followOf(sid, t) { const L = dayLogs(t, sid).sort((a, b) => b.at - a.at); if (!L.length) return null; return L[0].type === 'later' ? 'later' : 'done'; }
+const dayClosed = t => S.logs.some(l => l.type === 'dayclose' && l.note === t);
+function dayPlan(t) {
+  const T = todayState(t), M = new Map();
+  for (const r of noorAll(t, t)) M.set(r.sid, r);
+  const abs = []; T.done.forEach(r => Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { const s = stu(sid); if (!s) return; const eff = effReason(sid, t, ab.reason), n = M.get(sid), ex = anyExcuseOn(sid, t); abs.push({s, c:r.c, eff, unex:eff === 'none', exSt:ex ? (ex.status || 'ok') : '', noor:n ? n.at : 0, upd:n && n.upd, fol:followOf(sid, t)}); }));
+  const unNoor = abs.filter(a => !a.noor).length, needUpd = abs.filter(a => a.upd).length, toFollow = abs.filter(a => a.unex && !a.fol).length, later = abs.filter(a => a.unex && a.fol === 'later').length;
+  const pe = S.excuses.filter(e => e.status === 'pending').length;
+  const steps = [['att', 'تحضير الفصول', T.recs.length && !T.pend.length, T.pend.length ? 'باقي ' + T.pend.length + ' من ' + T.recs.filter(r => r.n).length : ''], ['noor', 'الرصد في نور', !abs.length || (!unNoor && !needUpd), unNoor ? unNoor + ' لم تُرصد' : needUpd ? needUpd + ' تحتاج تحديث' : ''], ['fol', 'التواصل مع الغائبات بدون عذر', !toFollow, toFollow ? toFollow + ' بانتظار التواصل' : later ? later + ' مؤجلة' : ''], ['exc', 'الأعذار المعلّقة', !pe, pe ? pe + ' تنتظر قرارك' : '']];
+  const pct = Math.round(steps.reduce((a, x, i) => a + (x[2] ? [55, 20, 15, 10][i] : i === 0 && T.recs.length ? 55 * T.done.length / Math.max(1, T.recs.filter(r => r.n).length) : 0), 0));
+  return {T, abs, unNoor, needUpd, toFollow, later, pe, steps, pct, closed:dayClosed(t)};
+}
+function todayState(tt) {
+  const t = tt || todayISO(), recs = S.classes.map(c => ({c, rec:attOf(t, c.id), n:stuOf(c.id).length})), done = recs.filter(r => r.rec), pend = recs.filter(r => !r.rec && r.n);
   let abs = 0, unex = 0, reg = 0; const unexL = [];
   done.forEach(r => { reg += r.n; Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { if (!stu(sid)) return; abs++; if (effReason(sid, t, ab.reason) === 'none') { unex++; unexL.push(sid); } }); });
   const contacted = new Set(S.logs.filter(l => isoOf(new Date(l.at)) === t).map(l => l.sid));
@@ -1331,16 +1352,18 @@ function vHome() {
   const sc = S.school, hr = new Date().getHours(), first = (sc.admin || '').trim().split(/\s+/)[0], T = todayState(), t = T.t;
   const hp0 = hParts(t), greg = new Date(t + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {day:'numeric', month:'long', year:'numeric'});
   const plural = n => n === 1 ? 'فصل واحد' : n === 2 ? 'فصلان' : n + ' فصول', nx = T.pend[0];
-  let state, btn = '';
+  let state, btn = '', heroPct = T.recs.length ? Math.round(T.done.length / T.recs.length * 100) : 0;
   if (!S.classes.length) { state = 'ابدئي بإضافة الفصول'; btn = `<button class="btn primary go wide" data-act="addClass">إضافة فصل</button>`; }
   else if (T.we) state = 'عطلة نهاية الأسبوع · يعود التحضير يوم الأحد';
-  else if (!T.done.length && nx) { state = `لم يبدأ التحضير · ${plural(T.recs.length)} · ${T.tot} طالبة`; btn = `<button class="btn primary go wide" data-act="startAtt">بدء التحضير اليومي</button>`; }
-  else if (nx) { state = `باقي ${plural(T.pend.length)} · ${T.abs} غائبة · حضور ${T.rate}% مؤقت`; btn = `<button class="btn primary go wide" data-act="startAtt">متابعة التحضير</button>`; }
-  else if (T.toCall) { state = `اكتمل التحضير · ${T.abs} غائبة · ${T.toCall} بدون عذر بانتظار التواصل`; btn = `<button class="btn primary go wide" data-act="askUnex">مراجعة الغياب بدون عذر</button>`; }
-  else state = `اكتمل عمل اليوم · ${T.abs} غائبة · نسبة الحضور ${T.rate}%`;
+  else if (!T.done.length && nx && !S.drafts.some(d => d.date === t)) { state = `لم يبدأ التحضير · ${plural(T.recs.length)} · ${T.tot} طالبة`; btn = `<button class="btn primary go wide" data-act="startAtt">بدء التحضير اليومي</button>`; }
+  else if (nx) { const rc = resumeCls(t); state = T.done.length ? `باقي ${plural(T.pend.length)} · ${T.abs} غائبة${T.unex ? ' · ' + T.unex + ' بدون عذر' : ''}` : `بدأ التحضير · ${plural(T.pend.length)} باقية`; btn = `<button class="btn primary go wide" data-act="contAtt">استكمال التحضير${rc ? ' · ' + esc(shortCls(rc)) : ''}</button>`; }
+  else { const D = dayPlan(t), k = [T.abs ? T.abs + ' غائبة' : 'لا غياب', T.unex ? T.unex + ' بدون عذر' : '', D.unNoor ? D.unNoor + ' لم تُرصد' : ''].filter(Boolean).join(' · ');
+    state = (D.closed ? 'أُغلق اليوم' : 'اكتمل التحضير') + ' · ' + k; heroPct = D.pct;
+    const lb = D.unNoor || D.needUpd ? `مراجعة الغائبات والرصد في نور · ${D.unNoor + D.needUpd}` : D.toFollow ? `متابعة الغائبات بدون عذر · ${D.toFollow}` : D.pe ? `متابعة الأعذار المعلّقة · ${D.pe}` : D.closed ? 'ملخص اليوم' : 'مراجعة وإغلاق اليوم';
+    btn = `<button class="btn ${D.closed && lb === 'ملخص اليوم' ? '' : 'primary'} go wide" data-act="${D.pe && !D.unNoor && !D.needUpd && !D.toFollow ? 'askPend' : 'openDay'}">${lb}</button>`; }
   const draftN = S.drafts.filter(d => d.date === t).length;
   $('#view').innerHTML = `<header class="apphead"><span class="appic">${IC.att}</span><div class="ttl"><h1>سجل أعذار الطالبات</h1><p>كل ما تحتاجينه لإدارة يومك المدرسي</p></div><button class="hbtn2" data-act="focusSearch" aria-label="بحث">${IC.search}</button><button class="hbtn2" data-act="settings" aria-label="المزيد">${IC.dots}</button></header>
-    <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN ? `<button class="hs dr hdr" data-act="resumeDraft">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'} · <u>استكمليها</u></button>` : ''}</div>${ILLU}</div>${!T.we && T.recs.length ? `<div class="hprog" role="progressbar" aria-valuemin="0" aria-valuemax="${T.recs.length}" aria-valuenow="${T.done.length}" aria-label="تقدم التحضير اليوم"><i style="width:${Math.round(T.done.length / T.recs.length * 100)}%"></i></div>` : ''}${btn}</section>
+    <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN && !/contAtt/.test(btn) ? `<button class="hs dr hdr" data-act="resumeDraft">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'} · <u>استكمليها</u></button>` : ''}</div>${ILLU}</div>${!T.we && T.recs.length ? `<div class="hprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${heroPct}" aria-label="إنجاز مهام اليوم ${heroPct}%"><i style="width:${heroPct}%"></i></div>` : ''}${btn}</section>
     <div class="stat3"><button class="s3" data-act="openStuds" aria-label="الفصول ${S.classes.length}، افتحي الفصول"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></button><button class="s3" data-act="openStuds" aria-label="الطالبات ${S.students.length}"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></button><button class="s3" data-act="startAtt" aria-label="تم التحضير ${T.done.length} من ${T.recs.length}، افتحي التحضير"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></button></div>
     ${S.classes.length ? `<section class="hsec"><div class="shead"><h3>الأدوات السريعة</h3></div><div class="tools">${TOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}"><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>` : ''}
     <section class="search"><div class="searchrow">
@@ -1380,7 +1403,7 @@ function dashHTML() {
   const rem = [], hp = hParts(t), allDone = !we && S.classes.every(c => attOf(t, c.id) || !stuOf(c.id).length);
   const pe = S.excuses.filter(e => e.status === 'pending').length; if (pe) rem.push(['askPend', pe === 1 ? 'عذر واحد ينتظر قرارك' : pe + ' أعذار تنتظر قرارك']);
   if (allDone && S.classes.length) rem.push(['dashOfficial', 'اطبعي كشف حضور وغياب طلاب المدرسة']);
-  if (new Date(t + 'T12:00:00').getDay() === 4) rem.push(['dashWeek', 'الخميس: سلّمي الحصر الأسبوعي للوكيلة']);
+  if (new Date(t + 'T12:00:00').getDay() === 4) { const miss = WKD.map((l, i) => addDays(weekStartOf(t), i)).filter(d => !S.att.some(a => a.date === d && !a.kind)).length; rem.push(['dashWeek', miss ? 'الحصر الأسبوعي: ' + miss + (miss === 1 ? ' يوم' : ' أيام') + ' بدون تحضير هذا الأسبوع' : 'الحصر الأسبوعي جاهز للمراجعة', miss ? '' : 'hi']); }
   if (hp && hp.d >= 27) rem.push(['dashMonth', 'نهاية الشهر: جهّزي حصر كثيرات الغياب']);
   { const un = noorUnmarked(); if (un) rem.push(['openNoor', un === 1 ? 'غياب واحد لم يُرصد في نور' : un + ' غياب لم يُرصد في نور']); }
   if (!S.prefs.termStart) rem.push(['settings', 'حدّدي بداية الفترة الدراسية لاحتساب رقم الأسبوع']);
@@ -1482,7 +1505,7 @@ function vStudent(top) {
   const msg = encodeURIComponent('السلام عليكم، نفيدكم من ' + (schoolOf(c) || 'المدرسة') + ' بخصوص الطالبة ' + s.name + '.');
   const prep = S.att.filter(a => a.classId === s.classId), absAll = S.att.filter(a => a.absent && a.absent[s.id]), absEx = absAll.filter(a => effReason(s.id, a.date, a.absent[s.id].reason) !== 'none').length;
   const rateS = prep.length ? Math.round((prep.length - prep.filter(a => a.absent && a.absent[s.id]).length) / prep.length * 100) : null, stk = streaks(todayISO()).get(s.id) || 0, pendN = ex.filter(e => e.status === 'pending').length;
-  const logs = S.logs.filter(l => l.sid === s.id).sort((a, b) => b.at - a.at);
+  const logs = S.logs.filter(l => l.sid && l.sid === s.id).sort((a, b) => b.at - a.at);
   $('#view').innerHTML = `<section class="hero phero"><div class="top">${avatar(s.name)}<div class="head"><h2>${esc(s.name)}</h2><span class="pill">${esc(c ? c.name : '')}</span></div></div>
       ${prep.length ? `<div class="hstats"><div class="hstat"><b>${absAll.length}</b><span>أيام غياب</span></div><div class="hstat"><b>${absEx}</b><span>بعذر</span></div><div class="hstat"><b>${absAll.length - absEx}</b><span>بدون عذر</span></div></div>` : '<p class="sub nodata">لا يوجد تحضير مسجل لفصلها بعد</p>'}</section>
     ${prep.length || stk || pendN ? `<div class="kvrow">${prep.length ? `<span>نسبة الحضور <b>${rateS}%</b></span><span>غياب هذا الشهر <b>${m}</b></span>` : ''}${stk ? `<span class="stb rej">${stk} أيام متتالية</span>` : ''}${pendN ? `<span class="stb pend">${pendN} عذر قيد المراجعة</span>` : ''}</div>` : ''}
@@ -1493,7 +1516,7 @@ function vStudent(top) {
     <button class="btn" data-act="batchExcuse">${IC.img} عدة أعذار دفعة واحدة</button>
     <div class="sec-h"><h3>الأعذار${ex.length ? ' (' + ex.length + ')' : ''}</h3>${ex.length ? `<button class="btn small" data-act="pdfStudent">${IC.pdf} طباعة PDF</button>` : ''}</div>
     ${ex.length ? `<div class="list">${ex.map(e => excuseItem(e)).join('')}</div>` : `<div class="empty">${IC.file}<span>لا توجد أعذار محفوظة لهذه الطالبة بعد.</span></div>`}
-    ${logs.length ? `<div class="sec-h"><h3>سجل التواصل (${logs.length})</h3></div><div class="list">${logs.slice(0, 8).map(l => `<div class="item"><span class="txt"><span class="name">${esc((TPL.find(x => x[0] === l.type) || [0, 'تواصل'])[1])}${l.to ? ' · ' + esc(l.to) : ''}</span><span class="sub">${esc(hijri(isoOf(new Date(l.at))))} · ${new Date(l.at).toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'})}</span></span></div>`).join('')}</div>` : ''}
+    ${logs.length ? `<div class="sec-h"><h3>سجل التواصل (${logs.length})</h3></div><div class="list">${logs.slice(0, 8).map(l => `<div class="item"><span class="txt"><span class="name">${esc(LOGN[l.type] || (TPL.find(x => x[0] === l.type) || [0, 'تواصل'])[1])}${l.to ? ' · ' + esc(l.to) : ''}${l.note ? ' · ' + esc(l.note) : ''}</span><span class="sub">${esc(hijri(isoOf(new Date(l.at))))} · ${new Date(l.at).toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'})}</span></span></div>`).join('')}</div>` : ''}
     <div class="srows"><button class="mrow" data-act="renameStudent">${IC.edit}<span>تعديل البيانات</span></button><button class="mrow" data-act="moveStudent">${IC.move}<span>نقل لفصل آخر</span></button><button class="mrow danger" data-act="askDelStudent">${IC.trash}<span>حذف الطالبة</span></button></div>`;
 }
 /* ---------- تصدير Excel ---------- */
@@ -1615,12 +1638,16 @@ function vAtt() {
     ${recs.length ? `<div class="tools ctools">${recs.map(r => { const n = r.rec ? Object.keys(r.rec.absent || {}).length : 0, dr = !r.rec && S.drafts.some(d => d.id === 'draft|' + attDate + '|' + r.c.id);
       const [cl, ic, lb] = r.rec ? (n ? ['to', IC.users, n + ' غائبة'] : ['tg', IC.att, 'حاضرات ✓']) : dr ? ['tgo', IC.edit, 'مسودة'] : ['tz', IC.att, 'لم يُحضَّر'];
       return `<button class="tool ${r.rec ? 'done' : ''}" data-act="openAttCls" data-id="${r.c.id}" aria-label="${esc(r.c.name)}، ${lb}"><span class="ti ${cl}">${ic}</span><span class="nm">${esc(shortCls(r.c))}</span><span class="cs ${cl}">${lb}</span></button>`; }).join('')}</div>` : '<div class="empty">' + IC.users + '<span>أضيفي الفصول أولاً من قسم الطالبات.</span></div>'}</section>
-    ${noorCard()}
+    ${attDate === todayISO() && done.length ? `<button class="formcard" data-act="openDay"><span class="fic">${IC.check || IC.file}</span><span class="txt"><b>ملخص اليوم وإغلاقه</b><span>الغائبات · التواصل · الرصد</span></span>${IC.chev}</button>` : noorCard()}
     <section class="hsec"><div class="shead"><h3>أدوات الحضور</h3></div><div class="tools">${ATOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}" ${a === 'pdfDaily' && !done.length ? 'disabled' : ''}><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>`;
 }
 let attFilter = 'all', aq = '', attHist = [], draftT = null;
 const draftId = (date, cid) => 'draft|' + date + '|' + cid;
-const nextPending = (cid, date) => S.classes.find(c => c.id !== cid && !attOf(date, c.id) && stuOf(c.id).length);
+const attCls = () => S.classes.filter(c => stuOf(c.id).length);
+/* التالي: أول فصل غير محضّر بعد الحالي في الترتيب، ثم يلف من البداية */
+const nextPending = (cid, date) => { const L = attCls(), i = L.findIndex(c => c.id === cid), ord = i < 0 ? L : L.slice(i + 1).concat(L.slice(0, i)); return ord.find(c => c.id !== cid && !attOf(date, c.id)); };
+/* الفصل الذي تكمل منه: مسودة اليوم أولاً، ثم أول فصل غير محضّر */
+const resumeCls = date => { const L = attCls().filter(c => !attOf(date, c.id)); return L.find(c => S.drafts.some(d => d.id === draftId(date, c.id))) || L[0]; };
 function vAttCls(top) {
   const c = cls(top.id); if (!c) return back();
   if (!attDate) attDate = todayISO();
@@ -1632,16 +1659,18 @@ function vAttCls(top) {
     attHist = []; attFilter = 'all'; aq = '';
   }
   const nx = nextPending(c.id, attDate), many = stuOf(c.id).length > 8;
+  const L = attCls(), pos = L.findIndex(x => x.id === c.id), dn = L.filter(x => attOf(attDate, x.id)).length, pv = pos > 0 ? L[pos - 1] : null;
   $('#barTitle').textContent = 'تحضير ' + c.name;
   $('#view').innerHTML = `<div class="daynav attbar"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDateC', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div>
     ${isWeekend(attDate) ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
+    ${pos >= 0 && L.length > 1 ? `<div class="aseq"><button class="lnk" data-act="attGoCls" data-id="${pv ? pv.id : ''}" ${pv ? '' : 'disabled'} aria-label="الفصل السابق">${IC.next} السابق</button><span class="ap"><b>${esc(shortCls(c))}</b> · الفصل ${pos + 1} من ${L.length}<span class="prog ${dn === L.length ? 'full' : ''}"><i style="width:${Math.round(dn / L.length * 100)}%"></i></span></span><button class="lnk" data-act="attGoCls" data-id="${nx ? nx.id : ''}" ${nx ? '' : 'disabled'} aria-label="تخطي مؤقتاً للفصل التالي">تخطي ${IC.prev}</button></div>` : ''}
     <div class="acount" id="attCount"></div>
     <p class="astate" id="attState" role="status"></p>
     <div class="atools"><div class="seg3" role="group" aria-label="عرض">${[['all','الكل'],['abs','الغائبات'],['pre','الحاضرات']].map(([k, l]) => `<button class="${attFilter === k ? 'on' : ''}" data-act="aFilter" data-f="${k}" aria-pressed="${attFilter === k}">${l}</button>`).join('')}</div>
     ${many ? `<div class="search"><div class="searchbox">${IC.search}<input id="aq" type="search" placeholder="ابحثي عن طالبة" value="${esc(aq)}" aria-label="بحث داخل التحضير"></div></div>` : ''}
     <div class="amode"><button class="chipbtn" data-act="allPresent">الكل حاضرات</button><button class="chipbtn danger-t" data-act="allAbsent">الكل غائبات</button><button class="chipbtn" id="undoBtn" data-act="attUndo" disabled>↶ تراجع</button></div></div>
     <div class="arows" id="attRows"></div>
-    <div class="stickybar ${nx ? 'two' : ''}"><button class="btn primary" data-act="saveAtt" id="saveAttBtn">حفظ التحضير</button>${nx ? `<button class="btn" data-act="saveAttNext" data-id="${nx.id}" id="saveNextBtn">حفظ والتالي</button>` : ''}</div>`;
+    <div class="stickybar ${nx ? 'two' : ''}">${nx ? `<button class="btn primary" data-act="saveAttNext" data-id="${nx.id}" id="saveNextBtn">حفظ والتالي <span class="n">· ${esc(shortCls(nx))}</span></button><button class="btn" data-act="saveAtt" id="saveAttBtn">حفظ</button>` : `<button class="btn primary" data-act="saveAtt" id="saveAttBtn">حفظ التحضير</button>`}</div>`;
   renderAttRows();
 }
 function renderAttRows() {
@@ -1652,7 +1681,7 @@ function renderAttRows() {
     return `<div class="arow ${ab ? 'abs' : ''}"><button class="atog" data-act="toggleAbs" data-id="${s.id}" aria-pressed="${ab ? 'true' : 'false'}"><span class="anum">${i + 1}</span>${avatar(s.name)}<span class="name">${esc(s.name)}</span><span class="apill">${ab ? 'غائبة' : 'حاضرة'}</span></button>
       ${ab ? `<div class="aex"><select class="absReason" data-id="${s.id}" aria-label="سبب غياب ${esc(s.name)}">${ABS.map(([k, l]) => `<option value="${k}" ${ab.reason === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" data-act="attExcuse" data-id="${s.id}">${IC.plus} عذر</button></div>${ex ? `<span class="exhint">عذر معتمد في التطبيق: ${esc(catName(ex.category))}</span>` : pe ? `<span class="exhint pend">عذر قيد المراجعة</span>` : ''}` : ''}</div>`; }).join('') || `<div class="empty"><span>${all.length ? (attFilter === 'abs' ? 'ما فيه غائبات.' : attFilter === 'pre' ? 'ما فيه حاضرات.' : 'ما فيه نتائج.') : 'لا توجد طالبات في هذا الفصل.'}</span></div>`;
   const cnt = $('#attCount'); if (cnt) { cnt.innerHTML = `<div><b>${all.length}</b><span>المسجلات</span></div><div class="p"><b>${all.length - n}</b><span>الحاضرات</span></div><div class="a"><b>${n}</b><span>الغائبات</span></div>`; cnt.setAttribute('aria-label', `المسجلات ${all.length} · الحاضرات ${all.length - n} · الغائبات ${n}`); }
-  const sb = $('#saveAttBtn'); if (sb) sb.innerHTML = `حفظ <span class="n">· ${n ? n + ' غائبة' : 'الكل حاضرات'}</span>`;
+  const sb = $('#saveAttBtn'), sn = $('#saveNextBtn'); if (sb && !sn) sb.innerHTML = `حفظ <span class="n">· ${n ? n + ' غائبة' : 'الكل حاضرات'}</span>`;
   const st = $('#attState'), rec = attOf(attDraft.date, attDraft.cid);
   if (st) { st.className = 'astate ' + (attDraft.dirty ? 'draft' : rec ? 'saved' : 'new'); st.textContent = attDraft.dirty ? (attDraft.fromDraft ? '● مسودة محفوظة من آخر مرة، ما اعتُمدت بعد. راجعيها واضغطي حفظ.' : '● تغييرات غير معتمدة، تنحفظ مسودة تلقائياً.') : rec ? '✓ تحضير هذا اليوم معتمد ومحفوظ.' : 'لم يُعتمد التحضير بعد. اضغطي على الغائبات ثم احفظي.'; }
   const u = $('#undoBtn'); if (u) u.disabled = !attHist.length;
@@ -1676,6 +1705,43 @@ async function commitAtt() {
   const did = draftId(rec.date, rec.classId); try { await db.del('att', did); } catch (e) {} S.drafts = S.drafts.filter(d => d.id !== did);
   try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
   return rec;
+}
+/* ---------- ملخص اليوم وإغلاقه ----------
+   صفحة واحدة بعد التحضير: الأرقام، الغائبات مرتبات حسب الفصول، المتابعة، والرصد، وقائمة الإغلاق.
+   كل شيء مشتق من سجلات التحضير المعتمدة؛ الصفحة لا تخزّن أرقاماً. */
+function vDay() {
+  const t = todayISO(), D = dayPlan(t), T = D.T;
+  $('#barTitle').textContent = 'ملخص اليوم';
+  const pre = T.reg - T.abs, ex = D.abs.filter(a => !a.unex).length, hp = hParts(t);
+  const tag = a => a.unex ? (a.exSt === 'pending' ? '<span class="stb pend">عذر معلّق</span>' : '<span class="stb rej">بدون عذر</span>') : `<span class="stb ok">${esc(absName(a.eff))}</span>`;
+  const nst = a => a.upd ? '<span class="stb rej">تحديث في نور</span>' : a.noor ? '<span class="stb ok">مرصودة ✓</span>' : '<span class="stb">لم تُرصد</span>';
+  const fst = a => a.unex ? (a.fol === 'done' ? '<span class="stb ok">تم التواصل</span>' : a.fol === 'later' ? '<span class="stb pend">مؤجلة</span>' : '') : '';
+  let g = '', rows = '';
+  for (const a of D.abs) { const gg = a.c.name; if (gg !== g) { rows += `<div class="nrg">${esc(gg)}</div>`; g = gg; }
+    rows += `<div class="drow"><button class="dname" data-act="openStudent" data-id="${a.s.id}">${avatar(a.s.name)}<span class="txt"><span class="name">${esc(a.s.name)}</span><span class="chips">${tag(a)}${nst(a)}${fst(a)}</span></span></button>
+      ${a.unex && a.fol !== 'done' ? `<div class="dacts"><button class="chipbtn" data-act="dayCall" data-id="${a.s.id}">${IC.phone} اتصال</button><button class="chipbtn" data-act="dayMsg" data-id="${a.s.id}">${IC.share} واتساب</button><button class="chipbtn" data-act="dayExcuse" data-id="${a.s.id}" data-d="${t}">${IC.plus} عذر</button>${a.fol ? '' : `<button class="chipbtn" data-act="dayLater" data-id="${a.s.id}">لاحقاً</button>`}<button class="chipbtn" data-act="dayNote" data-id="${a.s.id}">ملاحظة</button></div>` : ''}</div>`; }
+  /* متابعات مؤجلة من الأيام السابقة (آخر 7 أيام) لا تختفي */
+  const old = []; for (let i = 1; i <= 7; i++) { const d = addDays(t, -i); S.att.filter(a => a.date === d && !a.kind).forEach(a => Object.entries(a.absent || {}).forEach(([sid, ab]) => { const st = stu(sid); if (!st || effReason(sid, d, ab.reason) !== 'none' || old.some(o => o.s.id === sid)) return; const f = followOf(sid, d); if (f === 'later') old.push({s:st, d}); })); }
+  const chk = D.steps.map(([k, l, ok, sub]) => `<div class="dchk ${ok ? 'ok' : ''}"><span class="dck">${ok ? '✓' : '•'}</span><span class="txt"><span class="name">${l}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span></div>`).join('');
+  const allOk = D.steps.every(x => x[2]);
+  const cta = T.pend.length ? `<button class="btn primary" data-act="contAtt">استكمال التحضير · باقي ${T.pend.length}</button>` : D.unNoor || D.needUpd ? `<button class="btn primary" data-act="dayNoor">الرصد في نور · ${D.unNoor + D.needUpd}</button>` : !D.closed ? `<button class="btn primary" data-act="dayClose">${allOk ? 'إغلاق اليوم' : 'إغلاق اليوم مع إبقاء المتابعات'}</button>` : '';
+  $('#view').innerHTML = `<section class="dash"><div class="shead"><h3>${esc(dayName(t))} ${hp ? esc(hp.d + ' ' + hp.m) : ''}</h3><span class="sub">إنجاز اليوم ${D.pct}%</span></div>
+    <div class="hprog"><i style="width:${D.pct}%"></i></div>
+    <div class="dstats d4"><div class="dstat"><b>${T.done.length ? pre : '—'}</b><span>حاضرة</span></div><div class="dstat"><b>${T.abs}</b><span>غائبة</span></div><div class="dstat"><b>${ex}</b><span>بعذر</span></div><div class="dstat bad"><b>${T.unex}</b><span>بدون عذر</span></div></div></section>
+    ${T.pend.length ? `<div class="notice">لم تُحضَّر بعد: ${T.pend.map(r => esc(shortCls(r.c))).join('، ')}</div>` : ''}
+    ${D.closed && allOk ? '<div class="okline">تم إنجاز مهام اليوم ✓</div>' : ''}
+    <section class="hsec"><div class="shead"><h3>الغائبات <span class="n">${D.abs.length}</span></h3>${D.abs.length ? `<button class="lnk" data-act="pdfDaily">${IC.pdf} الكشف</button>` : ''}</div>
+    ${D.abs.length ? `<div class="drows">${rows}</div>` : `<div class="empty">${IC.att}<span>${T.done.length ? 'ما فيه غائبات اليوم ✓ كل الطالبات حاضرات في الفصول المحضّرة.' : 'ما تحضّر أي فصل اليوم للحين.'}</span></div>`}</section>
+    ${old.length ? `<section class="hsec"><div class="shead"><h3>متابعات مؤجلة <span class="n">${old.length}</span></h3></div><div class="drows">${old.map(o => `<div class="drow"><button class="dname" data-act="openStudent" data-id="${o.s.id}">${avatar(o.s.name)}<span class="txt"><span class="name">${esc(o.s.name)}</span><span class="sub">غياب ${esc(hijri(o.d))} · بدون عذر</span></span></button><div class="dacts"><button class="chipbtn" data-act="dayCall" data-id="${o.s.id}">${IC.phone} اتصال</button><button class="chipbtn" data-act="dayMsg" data-id="${o.s.id}">${IC.share} واتساب</button><button class="chipbtn" data-act="dayExcuse" data-id="${o.s.id}" data-d="${o.d}">${IC.plus} عذر</button></div></div>`).join('')}</div></section>` : ''}
+    ${D.pe ? `<button class="formcard" data-act="askPend"><span class="fic">${IC.file}</span><span class="txt"><b>أعذار تنتظر قرارك</b><span>${D.pe} عذر · اعتمديها أو ارفضيها</span></span>${IC.chev}</button>` : ''}
+    <section class="hsec"><div class="shead"><h3>إغلاق اليوم</h3>${D.closed ? '<span class="sub">مُغلق · التعديل متاح</span>' : ''}</div><div class="dchks">${chk}</div></section>
+    ${cta ? `<div class="stickybar">${cta}</div>` : ''}`;
+}
+/* اليوم اكتمل للتو: افتحي الملخص مباشرة بدل الرجوع للقائمة */
+function dayDoneJustNow(date) { if (date !== todayISO() || attCls().some(c => !attOf(date, c.id))) return false; nav[nav.length - 1] = {v:'day', tab:'att'}; render(); window.scrollTo(0, 0); toast('اكتمل تحضير اليوم ✓'); return true; }
+function clsOrderForm() {
+  openModal(sheetHead('ترتيب الفصول في التحضير') + `<p class="sub">بهذا الترتيب تنفتح الفصول عند «حفظ والتالي»، وتترتب في الكشوف.</p><div class="list">${S.classes.map((c, i) => `<div class="item"><span class="num">${i + 1}</span><span class="txt"><span class="name">${esc(c.name)}</span><span class="sub">${stuOf(c.id).length} طالبة</span></span><button class="icon-btn" data-act="clsMove" data-id="${c.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="تقديم ${esc(c.name)}">↑</button><button class="icon-btn" data-act="clsMove" data-id="${c.id}" data-d="1" ${i < S.classes.length - 1 ? '' : 'disabled'} aria-label="تأخير ${esc(c.name)}">↓</button></div>`).join('')}</div>
+    <button class="btn small" data-act="clsOrderReset">الترتيب الافتراضي</button>`);
 }
 /* ---------- الحصر الأسبوعي ---------- */
 const TERMS = ['الأولى', 'الثانية', 'الثالثة'];
@@ -1848,7 +1914,8 @@ function noorAll(from, to) {
     for (const sid of Object.keys(a.absent || {})) {
       const s = stu(sid); if (!s) continue;
       const own = (a.absent[sid] || {}).reason, eff = effReason(sid, a.date, own), ex = anyExcuseOn(sid, a.date), key = noorKey(a.date, sid), m = S.noor.get(key);
-      out.push({key, date:a.date, sid, s, c, cid:a.classId, type:eff === 'none' ? 'بدون عذر' : 'بعذر', reason:eff === 'none' ? '—' : absName(eff), ex:ex ? EXST[ex.status || 'ok'] || 'معتمد' : 'لا يوجد', exSt:ex ? (ex.status || 'ok') : '', at:m && m.at || 0, note:m && m.note || ''});
+      const type = eff === 'none' ? 'بدون عذر' : 'بعذر';
+      out.push({key, date:a.date, sid, s, c, cid:a.classId, type, reason:eff === 'none' ? '—' : absName(eff), ex:ex ? EXST[ex.status || 'ok'] || 'معتمد' : 'لا يوجد', exSt:ex ? (ex.status || 'ok') : '', at:m && m.at || 0, note:m && m.note || '', upd:!!(m && m.at && m.ty && m.ty !== type)});
     }
   }
   return out;
@@ -1857,7 +1924,7 @@ function noorRows(ignoreSt) {
   noorInit();
   let rows = noorAll(nr.from, nr.to);
   if (nr.cls !== 'all') rows = rows.filter(r => r.cid === nr.cls);
-  if (!ignoreSt) rows = rows.filter(r => nr.st === 'all' || (nr.st === 'done' ? r.at : !r.at));
+  if (!ignoreSt) rows = rows.filter(r => nr.st === 'all' || (nr.st === 'done' ? r.at && !r.upd : !r.at || r.upd));
   const ci = id => S.classes.findIndex(c => c.id === id), byName = (a, b) => a.s.name.localeCompare(b.s.name, 'ar');
   rows.sort(nr.sort === 'date' ? (a, b) => a.date.localeCompare(b.date) || ci(a.cid) - ci(b.cid) || byName(a, b)
     : nr.sort === 'name' ? (a, b) => byName(a, b) || a.date.localeCompare(b.date)
@@ -1865,21 +1932,22 @@ function noorRows(ignoreSt) {
   return rows;
 }
 /* غياب آخر 30 يوماً غير مرصود (للمهام والبطاقة) */
-function noorUnmarked() { const t = todayISO(); return noorAll(addDays(t, -30), t).filter(r => !r.at).length; }
+function noorUnmarked() { const t = todayISO(); return noorAll(addDays(t, -30), t).filter(r => !r.at || r.upd).length; }
 function noorCard() {
   if (!S.att.length) return '';
   const un = noorUnmarked();
   return `<button class="formcard" data-act="openNoor"><span class="fic">${IC.check || IC.file}</span><span class="txt"><b>الرصد في نظام نور</b><span>${un ? un + ' غياب لم يُرصد بعد (آخر 30 يوماً)' : 'كل الغياب مرصود ✓'}</span></span>${IC.chev}</button>`;
 }
+function noorType(k) { const [, date, sid] = k.split('|'), a = S.att.find(x => x.date === date && x.absent && x.absent[sid]); return a && effReason(sid, date, (a.absent[sid] || {}).reason) !== 'none' ? 'بعذر' : 'بدون عذر'; }
 async function noorSet(keys, on) {
   if (!keys.length) return toast('حدّدي الغياب أولاً');
   let n = 0, already = 0;
   try {
     for (const k of keys) {
       const r = Object.assign({}, S.noor.get(k) || noorRec(k));
-      if (on && r.at) { already++; continue; }
+      if (on && r.at && !(r.ty && r.ty !== noorType(k))) { already++; continue; }
       if (!on && !r.at) continue;
-      r.at = on ? Date.now() : 0; await db.put('att', r); S.noor.set(k, r); n++;
+      r.at = on ? Date.now() : 0; if (on) r.ty = noorType(k); else delete r.ty; await db.put('att', r); S.noor.set(k, r); n++;
     }
   } catch (e) { toast('تعذر الحفظ. ' + (n ? 'حُفظ ' + n + ' فقط، ' : '') + 'أعيدي المحاولة'); nr.sel.clear(); return vNoor(); }
   nr.sel.clear(); vNoor();
@@ -1889,7 +1957,7 @@ function noorBar() { const b = $('#nrBar'); if (!b) return; const n = nr.sel.siz
 function vNoor() {
   noorInit(); $('#barTitle').textContent = 'الرصد في نظام نور';
   if (nav[nav.length - 1].v !== 'noor') return;
-  const all = noorRows(true), rows = noorRows(), un = all.filter(r => !r.at).length, dn = all.length - un;
+  const all = noorRows(true), rows = noorRows(), un = all.filter(r => !r.at || r.upd).length, dn = all.length - un;
   [...nr.sel].forEach(k => { if (!rows.some(r => r.key === k)) nr.sel.delete(k); });
   const P = [['today','اليوم'],['week','هذا الأسبوع'],['month','هذا الشهر'],['all','الكل']];
   const hd = d => { const p = hParts(d); return p ? p.d + ' ' + p.m : d; };
@@ -1899,9 +1967,10 @@ function vNoor() {
     const head = g && g !== lastG ? `<div class="nrg">${esc(g)}</div>` : ''; lastG = g || lastG;
     return head + `<div class="nrow ${r.at ? 'done' : ''}"><label class="nrc"><input type="checkbox" class="nrChk" data-k="${esc(r.key)}" ${nr.sel.has(r.key) ? 'checked' : ''} aria-label="تحديد ${esc(r.s.name)}"></label>
       <div class="txt"><span class="name">${esc(r.s.name)}</span><span class="sub">${nr.sort === 'cls' ? '' : esc(r.c ? shortCls(r.c) : '') + ' · '}${esc(hd(r.date))} · <b class="${r.type === 'بعذر' ? 'okc' : 'bdc'}">${r.type}</b>${r.reason !== '—' ? ' · ' + esc(r.reason) : ''} · العذر: ${r.ex}</span>${r.note ? `<span class="sub nrn">${esc(r.note)}</span>` : ''}</div>
-      <div class="nra"><button class="stb ${r.at ? 'ok' : 'pend'}" data-act="nrMark" data-k="${esc(r.key)}" data-on="${r.at ? '0' : '1'}" aria-label="${r.at ? 'مرصود، اضغطي للإلغاء' : 'تسجيل الرصد'}">${r.at ? '✓ مرصود ' + esc(hd(isoOf(new Date(r.at)))) : 'تم الرصد'}</button><button class="lnk" data-act="nrNote" data-k="${esc(r.key)}">${r.note ? 'الملاحظة' : '+ ملاحظة'}</button></div></div>`;
+      <div class="nra">${r.upd ? `<button class="stb rej" data-act="nrMark" data-k="${esc(r.key)}" data-on="1" aria-label="تغيّر نوع الغياب بعد الرصد. حدّثيه في نور ثم اضغطي">يحتاج تحديث في نور</button>` : `<button class="stb ${r.at ? 'ok' : 'pend'}" data-act="nrMark" data-k="${esc(r.key)}" data-on="${r.at ? '0' : '1'}" aria-label="${r.at ? 'مرصود، اضغطي للإلغاء' : 'تسجيل الرصد'}">${r.at ? '✓ مرصود ' + esc(hd(isoOf(new Date(r.at)))) : 'تم الرصد'}</button>`}<button class="lnk" data-act="nrCopy" data-n="${esc(r.s.name)}" aria-label="نسخ اسم ${esc(r.s.name)}">${IC.copy} نسخ</button><button class="lnk" data-act="nrNote" data-k="${esc(r.key)}">${r.note ? 'الملاحظة' : '+ ملاحظة'}</button></div></div>`;
   }).join('');
   $('#view').innerHTML = `<p class="sub">كشف يساعدك ترصدين الغياب في نور بنفسك، ثم تعلّمين عليه هنا. لا يوجد ربط مباشر بنظام نور.</p>
+    ${all.length ? `<div class="aprog"><div class="prog ${un ? '' : 'full'}"><i style="width:${Math.round(dn / all.length * 100)}%"></i></div><span class="sub">${un ? 'باقي ' + un + ' من ' + all.length + ' للرصد' : 'كل غياب هذه الفترة مرصود ✓'}</span></div>` : ''}
     <div class="chips">${P.map(([k, l]) => `<button class="chipbtn ${nr.k === k ? 'on' : ''}" data-act="nrPreset" data-k="${k}">${l}</button>`).join('')}</div>
     <div class="daterow"><div class="field">من${hdate('nrFrom', nr.from === '2000-01-01' ? (S.att.map(a => a.date).sort()[0] || todayISO()) : nr.from)}</div><div class="field">إلى${hdate('nrTo', nr.to)}</div></div>
     <div class="daterow"><label class="field">الفصل<select id="nrCls"><option value="all">كل الفصول</option>${S.classes.map(c => `<option value="${c.id}" ${nr.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
@@ -1941,7 +2010,7 @@ async function vSettings() {
   try { const e = await navigator.storage.estimate(); if (e && e.usage != null) used = (e.usage / 1048576).toFixed(1) + ' م.ب'; } catch (e) {}
   if (nav[nav.length - 1].v !== 'settings') return;
   const sc = S.school;
-  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openSync">${IC.cloud}<span>المزامنة بين الجوالات${SY ? ' <span class="stb ok">مفعّلة</span>' : ''}</span>${IC.chev}</button><button class="mrow" data-act="openNoor">${IC.check || IC.file}<span>الرصد في نظام نور</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
+  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openSync">${IC.cloud}<span>المزامنة بين الجوالات${SY ? ' <span class="stb ok">مفعّلة</span>' : ''}</span>${IC.chev}</button><button class="mrow" data-act="openNoor">${IC.check || IC.file}<span>الرصد في نظام نور</span>${IC.chev}</button><button class="mrow" data-act="clsOrderForm">${IC.layers}<span>ترتيب الفصول في التحضير</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
     <section class="group"><h2>${IC.school} بيانات المدرسة</h2>
     <p class="sub">تظهر في الرئيسية وفي رأس كل ورقة مطبوعة وخانة التوقيع.</p>
     <form id="schoolForm" style="display:flex;flex-direction:column;gap:12px">
@@ -2599,7 +2668,7 @@ async function runRestore() {
     await raw.tx(['meta'].concat(ENC), o => {
       for (const s of ENC) { o.clear(s); for (const x of v.recs[s]) o.put(s, x); }
       if (v.keyRec) o.put('meta', Object.assign({id:'key'}, v.keyRec));
-      if (pf) o.put('meta', {id:'prefs', alertDays:parseInt(pf.alertDays, 10) || 5, autoLock:pf.autoLock == null ? 5 : Number(pf.autoLock) || 0, theme:['light','dark'].includes(pf.theme) ? pf.theme : 'auto', backupDays:pf.backupDays == null ? 7 : Number(pf.backupDays) || 0, term:Number(pf.term) || 1, termStart:/^\d{4}-\d{2}-\d{2}$/.test(pf.termStart || '') ? pf.termStart : '', fontScale:Number(pf.fontScale) || 1, tpl:pf.tpl && typeof pf.tpl === 'object' ? pf.tpl : undefined});
+      if (pf) o.put('meta', {id:'prefs', alertDays:parseInt(pf.alertDays, 10) || 5, autoLock:pf.autoLock == null ? 5 : Number(pf.autoLock) || 0, theme:['light','dark'].includes(pf.theme) ? pf.theme : 'auto', backupDays:pf.backupDays == null ? 7 : Number(pf.backupDays) || 0, term:Number(pf.term) || 1, termStart:/^\d{4}-\d{2}-\d{2}$/.test(pf.termStart || '') ? pf.termStart : '', fontScale:Number(pf.fontScale) || 1, tpl:pf.tpl && typeof pf.tpl === 'object' ? pf.tpl : undefined, clsOrder:Array.isArray(pf.clsOrder) ? pf.clsOrder.filter(x => typeof x === 'string').slice(0, 200) : undefined});
       if (sc) o.put('meta', {id:'school', school:String(sc.school || ''), school2:String(sc.school2 || ''), admin:String(sc.admin || ''), wakila:String(sc.wakila || ''), principal:String(sc.principal || ''), gov:String(sc.gov || ''), office:String(sc.office || '')});
       o.del('meta', 'pin'); o.put('meta', {id:'enc', done:true}); o.put('meta', {id:'seed', demo:false});
     });
@@ -2664,9 +2733,26 @@ const ACT = {
   aFilter: el => { attFilter = el.dataset.f; document.querySelectorAll('[data-act=aFilter]').forEach(b => { const on = b.dataset.f === attFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); renderAttRows(); },
   attExcuse: async el => { const s = stu(el.dataset.id); if (!s) return; await flushDraft(); const d = attDraft.date; nav.push({v:'stu', id:s.id}); render(); excuseForm({id:'', studentId:s.id, date:d, dateTo:d, days:1, category:'medical', notes:'', photos:[], status:''}, null, true); },
   saveAtt: async () => { if (!attDraft) return; if (!attGuard(() => ACT.saveAttGo())) return; return ACT.saveAttGo(); },
-  saveAttGo: async () => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length; attDraft = null; back(); toast('حُفظ التحضير · ' + (n ? n + ' غائبة' : 'الكل حاضرات')); },
+  saveAttGo: async () => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length; attDraft = null; if (dayDoneJustNow(rec.date)) return; back(); toast('حُفظ التحضير · ' + (n ? n + ' غائبة' : 'الكل حاضرات')); },
   saveAttNext: async el => { if (!attDraft) return; if (!attGuard(() => ACT.saveAttNextGo(el))) return; return ACT.saveAttNextGo(el); },
-  saveAttNextGo: async el => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length, nx = cls(el.dataset.id); attDraft = null; if (nx) { nav[nav.length - 1] = {v:'attcls', id:nx.id}; render(); window.scrollTo(0, 0); toast('حُفظ · التالي: ' + nx.name); } else { back(); } },
+  saveAttNextGo: async el => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length, nx = cls(el.dataset.id); attDraft = null; if (nx && !attOf(rec.date, nx.id)) { nav[nav.length - 1] = {v:'attcls', id:nx.id}; render(); window.scrollTo(0, 0); toast('حُفظ · التالي: ' + nx.name); } else if (!dayDoneJustNow(rec.date)) { back(); } },
+  attGoCls: async el => { const id = el.dataset.id; if (!id || !cls(id)) return; await flushDraft(); attDraft = null; nav[nav.length - 1] = {v:'attcls', id}; render(); window.scrollTo(0, 0); },
+  contAtt: () => { const t = todayISO(), c = resumeCls(t); if (!c) return ACT.openDay(); attDate = t; attDraft = null; openIn('att', {v:'attcls', id:c.id}); },
+  openDay: () => openIn('att', {v:'day'}),
+  dayNoor: () => { noorInit(); const t = todayISO(); Object.assign(nr, {k:'today', from:t, to:t, cls:'all', st:'un', sort:'cls'}); nr.sel.clear(); openIn('att', {v:'noor'}); },
+  dayCall: el => { const s = stu(el.dataset.id); if (!s) return; const ph = [['الأب', s.phone], ['الأم', s.phone2]].filter(x => x[1]);
+    if (!ph.length) return toast('ما فيه رقم ولي أمر مسجل');
+    openModal(sheetHead('اتصال بولي أمر ' + s.name) + `<div class="actions">${ph.map(([l, n]) => `<a class="btn primary grow" href="tel:${esc(String(n).replace(/[^\d+]/g, ''))}">${IC.phone} ${l} · ${bdi(n)}</a>`).join('')}</div>
+      <p class="sub">بعد المكالمة سجّلي النتيجة:</p><div class="fchips">${[['ok','وعد بإحضار العذر'],['sick','أفاد بأنها مريضة'],['noans','لم يرد'],['other','أخرى']].map(([k, l]) => `<button class="chipbtn" data-act="dayCallRes" data-id="${s.id}" data-k="${k}">${l}</button>`).join('')}</div>`); },
+  dayCallRes: async el => { const l = el.textContent; await addLog(el.dataset.id, 'call', '', l); closeModal(); render(); toast('انحفظت نتيجة التواصل'); },
+  dayMsg: el => msgForm(el.dataset.id),
+  dayExcuse: el => { const s = stu(el.dataset.id); if (!s) return; const d = el.dataset.d || todayISO(); nav.push({v:'stu', id:s.id}); render(); excuseForm({id:'', studentId:s.id, date:d, dateTo:d, days:1, category:'medical', notes:'', photos:[], status:''}, null, true); },
+  dayLater: async el => { await addLog(el.dataset.id, 'later', '', ''); render(); toast('أُجّلت المتابعة، وتبقى ظاهرة في ملخص الأيام القادمة'); },
+  dayNote: el => { const s = stu(el.dataset.id); if (!s) return; openModal(sheetHead('ملاحظة عن ' + s.name) + `<form id="dayNoteForm" data-id="${s.id}"><label class="field">الملاحظة<textarea id="dayNoteTx" rows="3" maxlength="300" required></textarea></label><button class="btn primary" type="submit">حفظ</button></form>`); setTimeout(() => { const x = $('#dayNoteTx'); if (x) x.focus(); }, 60); },
+  dayClose: async () => { await addLog('', 'dayclose', '', todayISO()); render(); toast('أُغلق اليوم. تقدرين تعدّلين أو تضيفين أعذار متى ما احتجتي'); },
+  clsOrderForm: () => clsOrderForm(),
+  clsMove: async el => { const L = S.classes.map(c => c.id), i = L.indexOf(el.dataset.id), j = i + Number(el.dataset.d); if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; S.prefs = Object.assign({}, S.prefs, {id:'prefs', clsOrder:L}); try { await raw.put('meta', S.prefs); } catch (e) { return toast('تعذر الحفظ'); } sortClasses(); clsOrderForm(); },
+  clsOrderReset: async () => { const p = Object.assign({}, S.prefs, {id:'prefs'}); delete p.clsOrder; S.prefs = p; try { await raw.put('meta', p); } catch (e) {} sortClasses(); clsOrderForm(); toast('رجع الترتيب الافتراضي'); },
   openExc: () => tabTo('exc'),
   studsTop: () => { askK = 'top'; openIn('studs', {v:'ask'}); },
   focusSearch: () => { const i = $('#q'); if (i) { i.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(() => i.focus(), 250); } },
@@ -2716,7 +2802,8 @@ const ACT = {
   nrSt: el => { nr.st = el.dataset.st; nr.sel.clear(); vNoor(); },
   nrAll: () => { const rows = noorRows(); const all = rows.length && rows.every(r => nr.sel.has(r.key)); nr.sel.clear(); if (!all) rows.forEach(r => nr.sel.add(r.key)); vNoor(); },
   nrMark: el => noorSet([el.dataset.k], el.dataset.on === '1'),
-  nrMarkSel: () => noorSet([...nr.sel], true),
+  nrMarkSel: () => { const k = [...nr.sel]; if (k.length < 2) return noorSet(k, true); confirmBox('تأكيد الرصد الجماعي', 'تسجيل ' + k.length + ' غياب كمرصود في نور. تأكدي إنك رصدتيها كلها في نور فعلاً.', 'نعم، تم رصدها', () => noorSet(k, true)); },
+  nrCopy: async el => { try { await navigator.clipboard.writeText(el.dataset.n); toast('نُسخ الاسم'); } catch (e) { toast('تعذر النسخ'); } },
   nrUnmarkSel: () => confirmBox('إلغاء الرصد', 'سيرجع ' + nr.sel.size + ' غياب إلى «غير مرصود». استخدميها فقط إذا سجّلتِ الرصد بالخطأ.', 'إلغاء الرصد', () => noorSet([...nr.sel], false)),
   nrNote: el => { const k = el.dataset.k, r = S.noor.get(k), row = noorRows(true).find(x => x.key === k);
     openModal(sheetHead('ملاحظة الرصد') + (row ? `<p class="sub">${esc(row.s.name)} · ${esc(hijri(row.date))}</p>` : '') + `<form id="noorNoteForm" data-k="${esc(k)}"><label class="field">الملاحظة<textarea id="nrNote" maxlength="200">${esc(r && r.note || '')}</textarea></label><button class="btn primary" type="submit">حفظ</button></form>`); },
@@ -2823,12 +2910,13 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   try {
+    if (f.id === 'dayNoteForm') { const tx = $('#dayNoteTx').value.trim(); if (!tx) return; await addLog(f.dataset.id, 'note', '', tx); closeModal(); render(); toast('حُفظت الملاحظة'); return; }
     if (f.id === 'schoolForm') {
       const cl = id => $(id).value.replace(/\s+/g, ' ').trim();
       S.school = {id:'school', school:cl('#scSchool'), school2:cl('#scSchool2'), admin:cl('#scAdmin'), wakila:cl('#scWakila'), principal:cl('#scPrincipal'), gov:cl('#scGov'), office:cl('#scOffice')};
       await raw.put('meta', S.school); toast('حُفظت بيانات المدرسة');
     } else if (f.id === 'prefsForm') {
-      S.prefs = {id:'prefs', alertDays:Math.min(99, Math.max(1, parseInt($('#pfAlert').value, 10) || 5)), autoLock:Number($('#pfLock').value) || 0, theme:$('#pfTheme').value, backupDays:Number($('#pfBackup').value) || 0, term:Number($('#pfTerm').value) || 1, termStart:$('#pfTermStart').value || '', fontScale:Number($('#pfFont').value) || 1, tpl:S.prefs.tpl};
+      S.prefs = {id:'prefs', alertDays:Math.min(99, Math.max(1, parseInt($('#pfAlert').value, 10) || 5)), autoLock:Number($('#pfLock').value) || 0, theme:$('#pfTheme').value, backupDays:Number($('#pfBackup').value) || 0, term:Number($('#pfTerm').value) || 1, termStart:$('#pfTermStart').value || '', fontScale:Number($('#pfFont').value) || 1, tpl:S.prefs.tpl, clsOrder:S.prefs.clsOrder};
       await raw.put('meta', S.prefs); applyTheme(); toast('حُفظت الإعدادات');
     } else if (f.id === 'createForm') {
       const a = $('#pin1').value.trim(), b = $('#pin2').value.trim();
