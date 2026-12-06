@@ -516,6 +516,15 @@ body:has(.stickybar) main.wrap{padding-bottom:calc(160px + env(safe-area-inset-b
 .stickybar .btn{white-space:nowrap;font-size:.9375rem;padding-inline:var(--s3)}
 #toast{font-size:.875rem;padding:var(--s2) var(--s4);max-width:min(92vw,420px)}
 .atog .name{font-size:.9375rem;line-height:1.45}
+/* مؤشرات وتقدم */
+.tab .pill{position:relative}
+.tbadge{position:absolute;top:-4px;inset-inline-end:2px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:.6875rem;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--surface)}
+.hprog{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-block:2px}
+.hprog i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .3s ease}
+.aprog{display:flex;flex-direction:column;gap:6px} .aprog .prog{height:8px}
+button.s3{font:inherit;color:inherit;cursor:pointer;transition:transform .12s ease,background-color .15s ease}
+button.s3:active:not(:disabled){transform:scale(.97);background:var(--surface-2)} button.s3:disabled{cursor:default;opacity:1}
+.hdr{border:0;background:transparent;font:inherit;padding:0;text-align:start;cursor:pointer;color:inherit} .hdr u{text-underline-offset:3px;font-weight:600}
 /* الرصد في نور */
 .nrlist .nrow{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);min-height:56px}
 .nrlist .nrow:last-child{border-bottom:0}
@@ -694,7 +703,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.1.1', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.2.0', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1106,8 +1115,16 @@ async function wipeAll(keepSeedFlag) {
 }
 
 /* ---------- الشاشات ---------- */
+function tabBadges() {
+  const set = (t, n, lbl) => { const b = document.querySelector('.tab[data-tab=' + t + '] .pill'); if (!b) return; let e = b.querySelector('.tbadge'); if (!n) { if (e) e.remove(); return; } if (!e) { e = document.createElement('span'); e.className = 'tbadge'; b.appendChild(e); } e.textContent = n > 99 ? '99+' : n; e.setAttribute('aria-label', lbl); };
+  const t = todayISO(), we = isWeekend(t);
+  const recs = we ? [] : S.classes.filter(c => stuOf(c.id).length), left = recs.filter(c => !attOf(t, c.id)).length, started = recs.length - left > 0 || S.drafts.some(d => d.date === t);
+  set('att', started ? left : 0, left + ' فصول لم تُحضَّر اليوم');
+  const pe = S.excuses.filter(e => e.status === 'pending').length; set('exc', pe, pe + ' أعذار تنتظر قرارك');
+}
 function render() {
   if (!unlocked) return;
+  try { tabBadges(); } catch (e) {}
   const top = nav[nav.length - 1];
   $('#backBtn').hidden = nav.length < 2; document.body.classList.toggle('onhome', top.v === 'home');
   if (top.v !== 'attcls' && attDraft && attDraft.dirty) { flushDraft(); }
@@ -1141,8 +1158,8 @@ function vHome() {
   else state = `اكتمل عمل اليوم · ${T.abs} غائبة · نسبة الحضور ${T.rate}%`;
   const draftN = S.drafts.filter(d => d.date === t).length;
   $('#view').innerHTML = `<header class="apphead"><span class="appic">${IC.att}</span><div class="ttl"><h1>سجل أعذار الطالبات</h1><p>كل ما تحتاجينه لإدارة يومك المدرسي</p></div><button class="hbtn2" data-act="focusSearch" aria-label="بحث">${IC.search}</button><button class="hbtn2" data-act="settings" aria-label="المزيد">${IC.dots}</button></header>
-    <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN ? `<span class="hs dr">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'}</span>` : ''}</div>${ILLU}</div>${btn}</section>
-    <div class="stat3"><div class="s3"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></div><div class="s3"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></div><div class="s3"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></div></div>
+    <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN ? `<button class="hs dr hdr" data-act="resumeDraft">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'} · <u>استكمليها</u></button>` : ''}</div>${ILLU}</div>${!T.we && T.recs.length ? `<div class="hprog" role="progressbar" aria-valuemin="0" aria-valuemax="${T.recs.length}" aria-valuenow="${T.done.length}" aria-label="تقدم التحضير اليوم"><i style="width:${Math.round(T.done.length / T.recs.length * 100)}%"></i></div>` : ''}${btn}</section>
+    <div class="stat3"><button class="s3" data-act="openStuds" aria-label="الفصول ${S.classes.length}، افتحي الفصول"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></button><button class="s3" data-act="openStuds" aria-label="الطالبات ${S.students.length}"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></button><button class="s3" data-act="startAtt" aria-label="تم التحضير ${T.done.length} من ${T.recs.length}، افتحي التحضير"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></button></div>
     ${S.classes.length ? `<section class="hsec"><div class="shead"><h3>الأدوات السريعة</h3></div><div class="tools">${TOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}"><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>` : ''}
     <section class="search"><div class="searchrow">
       <div class="searchbox">${IC.search}<input id="q" type="search" placeholder="ابحثي عن طالبة أو فصل" value="${esc(q)}" aria-label="بحث باسم الطالبة أو السجل المدني أو الفصل"></div>
@@ -1410,7 +1427,8 @@ function vAtt() {
   const ATOOLS = [['pdfOfficial','كشف المدرسة','tp','print'],['pdfDaily','الكشف اليومي','tb','pdf'],['openWeek','الحصر الأسبوعي','tgo','file'],['monthForm','الحصر الشهري','tgo','cal'],['dashMonth','كثيرات الغياب','to','users'],['openAttReport','سجل الغياب','tb','chart'],['discForm','المنضبطات','tg','att'],['attRepForm','تقرير الحضور','tp','bars'],['askUnex','بدون عذر','tg','phone']];
   $('#view').innerHTML = `<div class="daynav attbar"><button class="icon-btn" data-act="attPrevDay" aria-label="اليوم السابق">${IC.prev}</button>${hdate('attDate', attDate)}<button class="icon-btn" data-act="attNextDay" aria-label="اليوم التالي">${IC.next}</button></div>
     ${we ? '<div class="notice">هذا اليوم عطلة نهاية الأسبوع.</div>' : ''}
-    <div class="stat3"><div class="s3"><span class="si tp">${IC.att}</span><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><div class="s3"><span class="si tg">${IC.users}</span><b>${done.length ? reg - abs : '—'}</b><span>حاضرة</span></div><div class="s3"><span class="si tr">${IC.x}</span><b>${done.length ? abs : '—'}</b><span>غائبة</span></div></div>
+    <div class="stat3"><div class="s3"><span class="si tp">${IC.att}</span><b>${done.length}/${recs.length}</b><span>فصول محضّرة</span></div><button class="s3" data-act="pdfDaily" ${done.length ? '' : 'disabled'} aria-label="حاضرة ${done.length ? reg - abs : 0}، الكشف اليومي"><span class="si tg">${IC.users}</span><b>${done.length ? reg - abs : '—'}</b><span>حاضرة</span></button><button class="s3" data-act="askToday" ${abs ? '' : 'disabled'} aria-label="غائبة ${abs}، اعرضي الغائبات"><span class="si tr">${IC.x}</span><b>${done.length ? abs : '—'}</b><span>غائبة</span></button></div>
+    ${!we && recs.length ? `<div class="aprog"><div class="prog ${done.length === recs.length ? 'full' : ''}"><i style="width:${Math.round(done.length / recs.length * 100)}%"></i></div><span class="sub">${done.length === recs.length ? 'اكتمل تحضير اليوم ✓' : 'باقي ' + (recs.length - done.length) + ' من ' + recs.length + ' فصول'}</span></div>` : ''}
     <section class="hsec"><div class="shead"><h3>الفصول</h3><span class="sub">اضغطي على الفصل للتحضير</span></div>
     ${recs.length ? `<div class="tools ctools">${recs.map(r => { const n = r.rec ? Object.keys(r.rec.absent || {}).length : 0, dr = !r.rec && S.drafts.some(d => d.id === 'draft|' + attDate + '|' + r.c.id);
       const [cl, ic, lb] = r.rec ? (n ? ['to', IC.users, n + ' غائبة'] : ['tg', IC.att, 'حاضرات ✓']) : dr ? ['tgo', IC.edit, 'مسودة'] : ['tz', IC.att, 'لم يُحضَّر'];
@@ -2429,6 +2447,8 @@ const ACT = {
   batchExcuse: () => batchForm(),
   openAtt: () => tabTo('att'),
   openAttCls: el => { attDraft = null; go({v:'attcls', id:el.dataset.id}); },
+  resumeDraft: () => { const t = todayISO(), d = S.drafts.find(x => x.date === t && !attOf(t, (x.id || '').split('|')[2])); if (!d) return ACT.startAtt(); attDate = t; attDraft = null; openIn('att', {v:'attcls', id:d.id.split('|')[2]}); },
+  askToday: () => { askK = 'today'; openIn('att', {v:'ask'}); },
   dashCls: el => { attDate = todayISO(); attDraft = null; openIn('att', {v:'attcls', id:el.dataset.id}); },
   dashWeek: () => { wk = {start:weekStartOf(todayISO()), only3:false}; openIn('att', {v:'week'}); },
   discForm: () => { rp = rpPreset('month'); return pdfDisc(); },
