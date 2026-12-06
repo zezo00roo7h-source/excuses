@@ -708,7 +708,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.4.3', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.4.4', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1663,8 +1663,11 @@ function vAttCls(top) {
   const rec = attOf(attDate, c.id);
   if (!attDraft || attDraft.cid !== c.id || attDraft.date !== attDate) {
     const dr = S.drafts.find(d => d.id === draftId(attDate, c.id));
-    const useDr = dr && (!rec || (dr.at || 0) > (rec.takenAt || 0));
-    attDraft = {cid:c.id, date:attDate, absent:JSON.parse(JSON.stringify((useDr ? dr.absent : rec && rec.absent) || {})), dirty:!!useDr, fromDraft:!!useDr};
+    /* مع الحفظ التلقائي: التحضير المحفوظ هو المرجع دائماً، والمسودة القديمة تُحذف ولا تُعرض فوقه.
+       ومجرد فتح الفصل لا يحفظ شيئاً؛ الحفظ يصير فقط عند الضغط على طالبة. */
+    const useDr = dr && !rec;
+    if (dr && rec) { db.del('att', dr.id).catch(() => {}); S.drafts = S.drafts.filter(d => d.id !== dr.id); }
+    attDraft = {cid:c.id, date:attDate, absent:JSON.parse(JSON.stringify((useDr ? dr.absent : rec && rec.absent) || {})), dirty:false, fromDraft:!!useDr};
     attHist = []; attFilter = 'all'; aq = '';
   }
   const nx = nextPending(c.id, attDate), many = stuOf(c.id).length > 8;
@@ -1680,7 +1683,7 @@ function vAttCls(top) {
     <div class="amode"><button class="chipbtn" id="undoBtn" data-act="attUndo" disabled>↶ تراجع</button></div></div>
     <div class="arows" id="attRows"></div>
     <div class="amode abottom"><button class="chipbtn" data-act="allPresent">الكل حاضرات</button><button class="chipbtn danger-t" data-act="allAbsent">الكل غائبات</button></div>
-    <div class="stickybar">${nx ? `<button class="btn primary" data-act="saveAttNext" data-id="${nx.id}" id="saveNextBtn">التالي <span class="n">· ${esc(shortCls(nx))}</span></button>` : `<button class="btn primary" data-act="saveAtt" id="saveAttBtn">إنهاء التحضير</button>`}</div>`;
+    <div class="stickybar">${nx ? `<button class="btn primary" data-act="saveAttNext" data-id="${nx.id}" id="saveNextBtn">التالي <span class="n">· ${esc(shortCls(nx))}</span></button>` : `<button class="btn primary" data-act="saveAtt" id="saveAttBtn">انتهيت · ملخص اليوم</button>`}</div>`;
   renderAttRows();
 }
 function renderAttRows() {
@@ -1691,9 +1694,9 @@ function renderAttRows() {
     return `<div class="arow ${ab ? 'abs' : ''}"><button class="atog" data-act="toggleAbs" data-id="${s.id}" aria-pressed="${ab ? 'true' : 'false'}"><span class="anum">${i + 1}</span>${avatar(s.name)}<span class="name">${esc(s.name)}</span><span class="apill">${ab ? 'غائبة' : 'حاضرة'}</span></button>
       ${ab ? `<div class="aex"><select class="absReason" data-id="${s.id}" aria-label="سبب غياب ${esc(s.name)}">${ABS.map(([k, l]) => `<option value="${k}" ${ab.reason === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" data-act="attExcuse" data-id="${s.id}">${IC.plus} عذر</button></div>${ex ? `<span class="exhint">عذر معتمد في التطبيق: ${esc(catName(ex.category))}</span>` : pe ? `<span class="exhint pend">عذر قيد المراجعة</span>` : ''}` : ''}</div>`; }).join('') || `<div class="empty"><span>${all.length ? (attFilter === 'abs' ? 'ما فيه غائبات.' : attFilter === 'pre' ? 'ما فيه حاضرات.' : 'ما فيه نتائج.') : 'لا توجد طالبات في هذا الفصل.'}</span></div>`;
   const cnt = $('#attCount'); if (cnt) { cnt.innerHTML = `<div><b>${all.length}</b><span>المسجلات</span></div><div class="p"><b>${all.length - n}</b><span>الحاضرات</span></div><div class="a"><b>${n}</b><span>الغائبات</span></div>`; cnt.setAttribute('aria-label', `المسجلات ${all.length} · الحاضرات ${all.length - n} · الغائبات ${n}`); }
-  const sb = $('#saveAttBtn'); if (sb) sb.innerHTML = `إنهاء التحضير <span class="n">· ${n ? n + ' غائبة' : 'الكل حاضرات'}</span>`;
+  const sb = $('#saveAttBtn'); if (sb) sb.innerHTML = attCls().every(c => c.id === attDraft.cid || attOf(attDraft.date, c.id)) ? 'انتهيت · ملخص اليوم' : 'انتهيت · رجوع للفصول';
   const st = $('#attState'), rec = attOf(attDraft.date, attDraft.cid);
-  if (st) { st.className = 'astate ' + (attDraft.dirty ? 'draft' : rec ? 'saved' : 'new'); st.textContent = attDraft.dirty ? (attDraft.fromDraft ? '● مسودة من آخر مرة. أي ضغطة تحفظها تلقائياً.' : '● جاري الحفظ…') : rec ? '✓ محفوظ تلقائياً' : 'اضغطي على الغائبات، والحفظ تلقائي. إذا الكل حاضرات اضغطي «' + (nextPending(attDraft.cid, attDraft.date) ? 'التالي' : 'إنهاء التحضير') + '».'; }
+  if (st) { st.className = 'astate ' + (attDraft.dirty || attDraft.fromDraft ? 'draft' : rec ? 'saved' : 'new'); st.textContent = attDraft.dirty ? '● جاري الحفظ…' : attDraft.fromDraft ? '● مسودة غير محفوظة من آخر مرة. أي ضغطة تحفظها.' : rec ? '✓ محفوظ تلقائياً' : 'اضغطي على الغائبات، والحفظ تلقائي. إذا الكل حاضرات اضغطي «' + (nextPending(attDraft.cid, attDraft.date) ? 'التالي' : 'انتهيت') + '».'; }
   const u = $('#undoBtn'); if (u) u.disabled = !attHist.length;
 }
 function attChange(fn) { attHist.push(JSON.stringify(attDraft.absent)); if (attHist.length > 50) attHist.shift(); fn(); attDraft.dirty = true; attDraft.fromDraft = false; const y = window.scrollY; renderAttRows(); window.scrollTo(0, y); saveDraftSoon(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
