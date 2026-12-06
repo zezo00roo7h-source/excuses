@@ -708,7 +708,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.4.1', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.4.2', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -861,7 +861,9 @@ const S = {wnotes:[], att:[], classes:[], students:[], excuses:[], demo:false, s
 let nav = [{v:'home'}], q = '', qd = '', unlocked = false;
 const cls = id => S.classes.find(c => c.id === id);
 const stu = id => S.students.find(s => s.id === id);
-const stuOf = cid => S.students.filter(s => s.classId === cid).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+/* ترتيب الأسماء مثل كشوفات نور: ترتيب الحروف كما هي (أ قبل ا، ة قبل ه) على الاسم الكامل */
+const nameOrd = (x, y) => { x = String(x || '').replace(/\s+/g, ' ').trim(); y = String(y || '').replace(/\s+/g, ' ').trim(); return x < y ? -1 : x > y ? 1 : 0; };
+const stuOf = cid => S.students.filter(s => s.classId === cid).sort((a, b) => nameOrd(a.name, b.name));
 const exOf = sid => S.excuses.filter(e => e.studentId === sid).sort((a, b) => b.date.localeCompare(a.date));
 const totalDays = sid => exOf(sid).reduce((a, e) => a + daysOf(e), 0);
 const alertDays = () => Math.max(1, parseInt(S.prefs.alertDays, 10) || 5);
@@ -912,10 +914,10 @@ function attData(from, to) {
       per.set(s.id, o);
     }
   }
-  const students = [...per.values()].map(o => Object.assign(o, {abs:o.ex + o.unex})).sort((a, b) => b.abs - a.abs || b.unex - a.unex || a.s.name.localeCompare(b.s.name, 'ar'));
+  const students = [...per.values()].map(o => Object.assign(o, {abs:o.ex + o.unex})).sort((a, b) => b.abs - a.abs || b.unex - a.unex || nameOrd(a.s.name, b.s.name));
   const al = alertDays();
   return {recs, days:new Set(recs.map(a => a.date)).size, possible, absTot, exTot, unexTot:absTot - exTot, rate:possible ? Math.round((possible - absTot) / possible * 1000) / 10 : 0,
-    classes:[...byClass.values()].filter(r => r.recs), students, reasons, frequent:students.filter(o => o.abs >= al), disciplined:students.filter(o => o.abs === 0 && o.rec > 0).sort((a, b) => (cls(a.s.classId) || {}).created - (cls(b.s.classId) || {}).created || a.s.name.localeCompare(b.s.name, 'ar'))};
+    classes:[...byClass.values()].filter(r => r.recs), students, reasons, frequent:students.filter(o => o.abs >= al), disciplined:students.filter(o => o.abs === 0 && o.rec > 0).sort((a, b) => (cls(a.s.classId) || {}).created - (cls(b.s.classId) || {}).created || nameOrd(a.s.name, b.s.name))};
 }
 const reasonText = o => ABS.filter(([k]) => o.reasons[k]).map(([k, l]) => l + ' ' + o.reasons[k]).join('، ');
 /* حقل تاريخ هجري: زر يعرض التاريخ الهجري ويفتح تقويم أم القرى، والقيمة الميلادية محفوظة في حقل مخفي */
@@ -1348,6 +1350,11 @@ function todayState(tt) {
   const contacted = new Set(S.logs.filter(l => isoOf(new Date(l.at)) === t).map(l => l.sid));
   return {t, we:isWeekend(t), recs, done, pend, abs, unex, reg, rate:reg ? Math.round((reg - abs) / reg * 1000) / 10 : 0, toCall:unexL.filter(sid => !contacted.has(sid)).length, tot:recs.reduce((a, r) => a + r.n, 0)};
 }
+function clsTiles(date) {
+  return S.classes.filter(c => stuOf(c.id).length).map(c => { const rec = attOf(date, c.id), n = rec ? Object.keys(rec.absent || {}).filter(id => stu(id)).length : 0, dr = !rec && S.drafts.some(d => d.id === 'draft|' + date + '|' + c.id);
+    const [cl, ic, lb] = rec ? (n ? ['to', IC.users, n + ' غائبة'] : ['tg', IC.att, 'حاضرات ✓']) : dr ? ['tgo', IC.edit, 'مسودة'] : ['tz', IC.att, 'لم يُحضَّر'];
+    return `<button class="tool ${rec ? 'done' : ''}" data-act="dashCls" data-id="${c.id}" aria-label="تحضير ${esc(c.name)}، ${lb}"><span class="ti ${cl}">${ic}</span><span class="nm">${esc(shortCls(c))}</span><span class="cs ${cl}">${lb}</span></button>`; }).join('');
+}
 function vHome() {
   $('#barTitle').textContent = S.school.school || 'سجل أعذار الطالبات';
   const sc = S.school, hr = new Date().getHours(), first = (sc.admin || '').trim().split(/\s+/)[0], T = todayState(), t = T.t;
@@ -1365,6 +1372,7 @@ function vHome() {
   const draftN = S.drafts.filter(d => d.date === t).length;
   $('#view').innerHTML = `<header class="apphead"><span class="appic">${IC.att}</span><div class="ttl"><h1>سجل أعذار الطالبات</h1><p>كل ما تحتاجينه لإدارة يومك المدرسي</p></div><button class="hbtn2" data-act="focusSearch" aria-label="بحث">${IC.search}</button><button class="hbtn2" data-act="settings" aria-label="المزيد">${IC.dots}</button></header>
     <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN && !/contAtt/.test(btn) ? `<button class="hs dr hdr" data-act="resumeDraft">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'} · <u>استكمليها</u></button>` : ''}</div>${ILLU}</div>${!T.we && T.recs.length ? `<div class="hprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${heroPct}" aria-label="إنجاز مهام اليوم ${heroPct}%"><i style="width:${heroPct}%"></i></div>` : ''}${btn}</section>
+    ${!T.we && T.recs.some(r => r.n) ? `<section class="hsec"><div class="shead"><h3>تحضير اليوم</h3><span class="sub">اضغطي على الفصل</span></div><div class="tools ctools">${clsTiles(t)}</div></section>` : ''}
     <div class="stat3"><button class="s3" data-act="openStuds" aria-label="الفصول ${S.classes.length}، افتحي الفصول"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></button><button class="s3" data-act="openStuds" aria-label="الطالبات ${S.students.length}"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></button><button class="s3" data-act="startAtt" aria-label="تم التحضير ${T.done.length} من ${T.recs.length}، افتحي التحضير"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></button></div>
     ${S.classes.length ? `<section class="hsec"><div class="shead"><h3>الأدوات السريعة</h3></div><div class="tools">${TOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}"><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>` : ''}
     <section class="search"><div class="searchrow">
@@ -1393,7 +1401,7 @@ function dashHTML() {
   const st = streaks(t), M = attData(hijriMonthStart(t), t), items = new Map();
   st.forEach((n, sid) => items.set(sid, {p:0, tag:`${n} أيام متتالية`, red:true}));
   M.students.forEach(o => { if (items.has(o.s.id)) return; if (o.abs >= al) items.set(o.s.id, {p:1, tag:`${o.abs} أيام هذا الشهر`, red:true}); else if (al > 1 && o.abs === al - 1) items.set(o.s.id, {p:2, tag:'قاربت الحد'}); });
-  const list = [...items.entries()].map(([sid, v]) => Object.assign({s:stu(sid)}, v)).filter(x => x.s).sort((a, b) => a.p - b.p || a.s.name.localeCompare(b.s.name, 'ar'));
+  const list = [...items.entries()].map(([sid, v]) => Object.assign({s:stu(sid)}, v)).filter(x => x.s).sort((a, b) => a.p - b.p || nameOrd(a.s.name, b.s.name));
   if (list.length) h += `<section class="hsec"><div class="shead"><h3>تحتاج متابعة <span class="n">${list.length}</span></h3>${list.length > 3 ? `<button class="lnk" data-act="dashMonth">عرض الكل</button>` : ''}</div><div class="rows">${list.slice(0, 3).map(x => { const c = cls(x.s.classId); return `<button class="dalert" data-act="openStudent" data-id="${x.s.id}">${avatar(x.s.name)}<span class="txt"><span class="name">${esc(x.s.name)}</span><span class="sub">${esc(c ? c.name : '')}</span></span><span class="tag ${x.red ? 'red' : ''}">${esc(x.tag)}</span></button>`; }).join('')}</div></section>`;
   // 4) الأسبوع في سطر
   const ws = weekStartOf(t), days = WKD.map((l, i) => { const d = addDays(ws, i); return {d, has:S.att.some(a => a.date === d), n:absCount(d)}; }), mx = Math.max(1, ...days.map(x => x.n));
@@ -1461,7 +1469,7 @@ function homeList() {
     h += `<div class="sec-title"><h2>أعذار ${esc(hijri(qd) || qd)}</h2>${ex.length ? `<button class="btn small" data-act="pdfDate">${IC.pdf} تصدير PDF</button>` : ''}</div>`;
     h += ex.length ? `<div class="list">${ex.map(e => excuseItem(e, true)).join('')}</div>` : `<div class="empty">لا توجد أعذار مسجلة بهذا التاريخ${n ? ' تطابق البحث' : ''}.</div>`;
   } else {
-    const cs = S.classes.filter(c => norm(c.name).includes(n)), ss = S.students.filter(s => norm(s.name).includes(n) || (s.nid && toLatin(q).replace(/\s+/g, '').length >= 3 && s.nid.includes(toLatin(q).replace(/\s+/g, '')))).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    const cs = S.classes.filter(c => norm(c.name).includes(n)), ss = S.students.filter(s => norm(s.name).includes(n) || (s.nid && toLatin(q).replace(/\s+/g, '').length >= 3 && s.nid.includes(toLatin(q).replace(/\s+/g, '')))).sort((a, b) => nameOrd(a.name, b.name));
     if (cs.length) h += `<h2>الفصول</h2><div class="ccards">${cs.map(classItem).join('')}</div>`;
     if (ss.length) h += `<h2>الطالبات</h2><div class="list">${ss.slice(0, 60).map(s => studentItem(s, true)).join('')}</div>`;
     if (!cs.length && !ss.length) h += `<div class="empty">لا توجد نتائج تطابق «${esc(q)}».</div>`;
@@ -1470,7 +1478,7 @@ function homeList() {
 }
 function qsList() {
   const b = $('#qsList'); if (!b) return; const n = norm($('#qs').value);
-  const ss = S.students.filter(s => !n || norm(s.name).includes(n)).sort((a, b) => a.name.localeCompare(b.name, 'ar')).slice(0, 40);
+  const ss = S.students.filter(s => !n || norm(s.name).includes(n)).sort((a, b) => nameOrd(a.name, b.name)).slice(0, 40);
   b.innerHTML = ss.length ? `<div class="list">${ss.map(s => { const c = cls(s.classId); return `<button class="item" data-act="pickStudent" data-id="${s.id}"><span class="txt"><span class="name">${esc(s.name)}</span><span class="sub">${esc(c ? c.name : '')}</span></span>${IC.plus}</button>`; }).join('')}</div>` : '<div class="empty">لا توجد طالبة بهذا الاسم. أضيفيها أولاً من داخل فصلها.</div>';
 }
 let cq = '';
@@ -1539,7 +1547,7 @@ function vStuds() {
 }
 function studsList() {
   const b = $('#studsList'); if (!b) return; const n = norm(sq), nd = toLatin(sq).replace(/\s+/g, '');
-  if (n) { const ss = S.students.filter(s => norm(s.name).includes(n) || (nd.length >= 3 && s.nid && s.nid.includes(nd))).sort((a, c) => a.name.localeCompare(c.name, 'ar'));
+  if (n) { const ss = S.students.filter(s => norm(s.name).includes(n) || (nd.length >= 3 && s.nid && s.nid.includes(nd))).sort((a, c) => nameOrd(a.name, c.name));
     b.innerHTML = ss.length ? `<p class="sub">${ss.length} نتيجة</p><div class="list">${ss.slice(0, 80).map(s => studentItem(s, true)).join('')}</div>` : `<div class="empty">لا توجد طالبة بهذا الاسم.</div>`; return; }
   b.innerHTML = `<section class="hsec"><div class="shead"><h3>الفصول</h3></div>${S.classes.length ? `<div class="ccards">${S.classes.map(classItem).join('')}</div>` : `<div class="empty">${IC.users}<span>لا توجد فصول بعد.</span></div>`}</section>
     <section class="hsec"><div class="shead"><h3>التواصل</h3></div><div class="rows"><button class="dremind" data-act="askUnex">${IC.phone}<span>الغائبات اليوم بدون عذر</span>${IC.chev}</button><button class="dremind" data-act="studsTop">${IC.users}<span>الأكثر غياباً هذا الشهر</span>${IC.chev}</button></div></section>`;
@@ -1760,7 +1768,7 @@ const wnote = (start, sid) => (S.wnotes.find(n => n.id === wnoteId(start, sid)) 
 let wk = null;
 function weekData(start) {
   const A = attData(start, addDays(start, 6));
-  const rows = A.students.filter(o => o.abs > 0).sort((a, b) => ((cls(a.s.classId) || {}).created || 0) - ((cls(b.s.classId) || {}).created || 0) || a.s.name.localeCompare(b.s.name, 'ar'));
+  const rows = A.students.filter(o => o.abs > 0).sort((a, b) => ((cls(a.s.classId) || {}).created || 0) - ((cls(b.s.classId) || {}).created || 0) || nameOrd(a.s.name, b.s.name));
   return {A, rows};
 }
 function vWeek() {
@@ -1795,7 +1803,7 @@ function rpData() {
   const by = new Map(); list.forEach(e => { const o = by.get(e.studentId) || {n:0, d:0}; o.n++; o.d += daysOf(e); by.set(e.studentId, o); });
   const cats = CATS.map(([k, l]) => ({k, l, n:0, d:0})); list.forEach(e => { const c = cats.find(c => c.k === e.category) || cats[5]; c.n++; c.d += daysOf(e); });
   const classes = S.classes.map(c => { const ids = new Set(stuOf(c.id).map(s => s.id)), l = list.filter(e => ids.has(e.studentId)); return {c, n:l.length, d:l.reduce((a, e) => a + daysOf(e), 0)}; });
-  const students = [...by.entries()].map(([id, o]) => ({s:stu(id), n:o.n, d:o.d})).filter(r => r.s).sort((a, b) => b.d - a.d || b.n - a.n || a.s.name.localeCompare(b.s.name, 'ar'));
+  const students = [...by.entries()].map(([id, o]) => ({s:stu(id), n:o.n, d:o.d})).filter(r => r.s).sort((a, b) => b.d - a.d || b.n - a.n || nameOrd(a.s.name, b.s.name));
   return {list, total:list.length, days:list.reduce((a, e) => a + daysOf(e), 0), cats, classes, students};
 }
 const rpStu = r => { const c = cls(r.s.classId), w = r.d >= alertDays(); return `<button class="item" data-act="openStudent" data-id="${r.s.id}"><span class="txt"><span class="name">${esc(r.s.name)}</span><span class="sub">${esc(c ? c.name : '')} · ${r.n} عذر</span></span><span class="count ${w ? 'warn' : 'has'}">${r.d} يوم</span>${IC.chev}</button>`; };
@@ -1932,7 +1940,7 @@ function noorRows(ignoreSt) {
   let rows = noorAll(nr.from, nr.to);
   if (nr.cls !== 'all') rows = rows.filter(r => r.cid === nr.cls);
   if (!ignoreSt) rows = rows.filter(r => nr.st === 'all' || (nr.st === 'done' ? r.at && !r.upd : !r.at || r.upd));
-  const ci = id => S.classes.findIndex(c => c.id === id), byName = (a, b) => a.s.name.localeCompare(b.s.name, 'ar');
+  const ci = id => S.classes.findIndex(c => c.id === id), byName = (a, b) => nameOrd(a.s.name, b.s.name);
   rows.sort(nr.sort === 'date' ? (a, b) => a.date.localeCompare(b.date) || ci(a.cid) - ci(b.cid) || byName(a, b)
     : nr.sort === 'name' ? (a, b) => byName(a, b) || a.date.localeCompare(b.date)
     : (a, b) => ci(a.cid) - ci(b.cid) || byName(a, b) || a.date.localeCompare(b.date));
