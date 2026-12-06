@@ -703,7 +703,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.2.0', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.2.1', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1134,7 +1134,7 @@ function render() {
   ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
 }
 const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const TOOLS = [['openAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
+const TOOLS = [['startAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
   ['openAttReport','سجل الغياب','tb','cal'],['dashMonth','كثيرات الغياب','to','users'],['askUnex','التواصل','tg','phone'],
   ['openExc','أرشيف الأعذار','tb','folder'],['openReport','التقارير','tp','bars'],['openAsk','المساعد الذكي','tg','spark']];
 function todayState() {
