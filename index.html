@@ -704,7 +704,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.3.0', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.3.1', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1025,7 +1025,7 @@ async function renameTracks() {
    - اسم كل سجل في السحابة بصمة HMAC، فلا تظهر التواريخ ولا أرقام الفصول.
    - مفتاح المزامنة محفوظ في الجوال مشفّراً برمز الدخول، ويُنقل للجوال الثاني بكود الربط فقط.
    - التعارض: الأحدث يكسب. المسودات لا تُزامَن. */
-const FB_DEFAULT = {apiKey:'', projectId:''};
+const FB_DEFAULT = {apiKey:'AIzaSyD6ZQ7HIPeYy4cfbE5uk4Zrhn73YhwO4aQ', projectId:'excuses-sync'};
 const SYNC_HOSTS = {auth:'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=', tok:'https://securetoken.googleapis.com/v1/token?key=', fs:'https://firestore.googleapis.com/v1/projects/'};
 let SY = null; /* {apiKey, projectId, keyB64, dev, lastTs, refresh, idTok, idExp, at, err} */
 let syKey = null, syMac = null, syTimer = null, syBusy = false, syFlushT = null, syApplying = false;
