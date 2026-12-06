@@ -517,6 +517,7 @@ body:has(.stickybar) main.wrap{padding-bottom:calc(160px + env(safe-area-inset-b
 #toast{font-size:.875rem;padding:var(--s2) var(--s4);max-width:min(92vw,420px)}
 .atog .name{font-size:.9375rem;line-height:1.45}
 /* مؤشرات وتقدم */
+.chipbtn.danger-t{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}
 .tab .pill{position:relative}
 .tbadge{position:absolute;top:-4px;inset-inline-end:2px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:.6875rem;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--surface)}
 .hprog{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-block:2px}
@@ -703,7 +704,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.2.1', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.2.2', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1457,7 +1458,7 @@ function vAttCls(top) {
     <p class="astate" id="attState" role="status"></p>
     <div class="atools"><div class="seg3" role="group" aria-label="عرض">${[['all','الكل'],['abs','الغائبات'],['pre','الحاضرات']].map(([k, l]) => `<button class="${attFilter === k ? 'on' : ''}" data-act="aFilter" data-f="${k}" aria-pressed="${attFilter === k}">${l}</button>`).join('')}</div>
     ${many ? `<div class="search"><div class="searchbox">${IC.search}<input id="aq" type="search" placeholder="ابحثي عن طالبة" value="${esc(aq)}" aria-label="بحث داخل التحضير"></div></div>` : ''}
-    <div class="amode"><button class="chipbtn" data-act="allPresent">الكل حاضرات</button><button class="chipbtn" data-act="allAbsent">الكل غائبات</button><button class="chipbtn" id="undoBtn" data-act="attUndo" disabled>↶ تراجع</button></div></div>
+    <div class="amode"><button class="chipbtn" data-act="allPresent">الكل حاضرات</button><button class="chipbtn danger-t" data-act="allAbsent">الكل غائبات</button><button class="chipbtn" id="undoBtn" data-act="attUndo" disabled>↶ تراجع</button></div></div>
     <div class="arows" id="attRows"></div>
     <div class="stickybar ${nx ? 'two' : ''}"><button class="btn primary" data-act="saveAtt" id="saveAttBtn">حفظ التحضير</button>${nx ? `<button class="btn" data-act="saveAttNext" data-id="${nx.id}" id="saveNextBtn">حفظ والتالي</button>` : ''}</div>`;
   renderAttRows();
@@ -1476,6 +1477,14 @@ function renderAttRows() {
   const u = $('#undoBtn'); if (u) u.disabled = !attHist.length;
 }
 function attChange(fn) { attHist.push(JSON.stringify(attDraft.absent)); if (attHist.length > 50) attHist.shift(); fn(); attDraft.dirty = true; attDraft.fromDraft = false; const y = window.scrollY; renderAttRows(); window.scrollTo(0, y); saveDraftSoon(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+/* حماية من الخطأ: قبل حفظ تحضير أغلبه غياب، تأكيد صريح بالعدد */
+function attGuard(go) {
+  const N = stuOf(attDraft.cid).length, n = Object.keys(attDraft.absent).length;
+  if (n < 4 || n * 2 <= N || attDraft.okHeavy) return true;
+  const c = cls(attDraft.cid);
+  confirmBox('تأكيد قبل الحفظ', 'سجّلتِ ' + n + ' غائبة من ' + N + ' في ' + (c ? c.name : 'الفصل') + '، والحاضرات ' + (N - n) + ' فقط. هل هذا صحيح؟ إذا كان المقصود العكس (' + (N - n) + ' غائبات)، اضغطي «تراجع» ثم «الكل حاضرات» وحددي الغائبات من جديد.', 'نعم، احفظي ' + n + ' غائبة', () => { attDraft.okHeavy = true; go(); });
+  return false;
+}
 function saveDraftSoon() { clearTimeout(draftT); draftT = setTimeout(flushDraft, 350); }
 async function flushDraft() { clearTimeout(draftT); if (!attDraft || !attDraft.dirty) return; const d = {id:draftId(attDraft.date, attDraft.cid), kind:'draft', date:attDraft.date, classId:attDraft.cid, absent:JSON.parse(JSON.stringify(attDraft.absent)), at:Date.now()}; try { await db.put('att', d); S.drafts = S.drafts.filter(x => x.id !== d.id).concat(d); } catch (e) {} }
 async function commitAtt() {
@@ -2468,12 +2477,15 @@ const ACT = {
   rpMode: el => { rpMode = el.dataset.m; vReport(); },
   toggleAbs: el => { if (!attDraft) return; const id = el.dataset.id; attChange(() => { if (attDraft.absent[id]) delete attDraft.absent[id]; else { const ex = excuseOn(id, attDraft.date); attDraft.absent[id] = {reason:ex ? (CAT2ABS[ex.category] || 'other') : 'none'}; } }); },
   allPresent: () => { if (!attDraft) return; attChange(() => { attDraft.absent = {}; }); toast('كل الطالبات حاضرات · تقدرين تتراجعين'); },
-  allAbsent: () => { if (!attDraft) return; attChange(() => stuOf(attDraft.cid).forEach(s => { if (!attDraft.absent[s.id]) { const ex = excuseOn(s.id, attDraft.date); attDraft.absent[s.id] = {reason:ex ? (CAT2ABS[ex.category] || 'other') : 'none'}; } })); toast('غُيّبت كل الطالبات. اضغطي الآن على الحاضرات فقط'); },
+  allAbsent: () => { if (!attDraft) return; const N = stuOf(attDraft.cid).length; confirmBox('تغييب كل الطالبات؟', 'ستُسجَّل الـ' + N + ' طالبة غائبات، وبعدها تضغطين على الحاضرات فقط. إذا تبغين تسجيل غائبات قليلات، اضغطي «تراجع» واضغطي على أسماء الغائبات مباشرة.', 'نعم، الكل غائبات', () => ACT.allAbsentGo()); },
+  allAbsentGo: () => { if (!attDraft) return; attChange(() => stuOf(attDraft.cid).forEach(s => { if (!attDraft.absent[s.id]) { const ex = excuseOn(s.id, attDraft.date); attDraft.absent[s.id] = {reason:ex ? (CAT2ABS[ex.category] || 'other') : 'none'}; } })); toast('غُيّبت كل الطالبات. اضغطي الآن على الحاضرات فقط'); },
   attUndo: () => { if (!attDraft || !attHist.length) return; attDraft.absent = JSON.parse(attHist.pop()); attDraft.dirty = true; renderAttRows(); saveDraftSoon(); toast('تم التراجع'); },
   aFilter: el => { attFilter = el.dataset.f; document.querySelectorAll('[data-act=aFilter]').forEach(b => { const on = b.dataset.f === attFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); renderAttRows(); },
   attExcuse: async el => { const s = stu(el.dataset.id); if (!s) return; await flushDraft(); const d = attDraft.date; nav.push({v:'stu', id:s.id}); render(); excuseForm({id:'', studentId:s.id, date:d, dateTo:d, days:1, category:'medical', notes:'', photos:[], status:''}, null, true); },
-  saveAtt: async () => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length; attDraft = null; back(); toast('حُفظ التحضير · ' + (n ? n + ' غائبة' : 'الكل حاضرات')); },
-  saveAttNext: async el => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length, nx = cls(el.dataset.id); attDraft = null; if (nx) { nav[nav.length - 1] = {v:'attcls', id:nx.id}; render(); window.scrollTo(0, 0); toast('حُفظ · التالي: ' + nx.name); } else { back(); } },
+  saveAtt: async () => { if (!attDraft) return; if (!attGuard(() => ACT.saveAttGo())) return; return ACT.saveAttGo(); },
+  saveAttGo: async () => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length; attDraft = null; back(); toast('حُفظ التحضير · ' + (n ? n + ' غائبة' : 'الكل حاضرات')); },
+  saveAttNext: async el => { if (!attDraft) return; if (!attGuard(() => ACT.saveAttNextGo(el))) return; return ACT.saveAttNextGo(el); },
+  saveAttNextGo: async el => { if (!attDraft) return; const rec = await commitAtt(); if (!rec) return; const n = Object.keys(rec.absent).length, nx = cls(el.dataset.id); attDraft = null; if (nx) { nav[nav.length - 1] = {v:'attcls', id:nx.id}; render(); window.scrollTo(0, 0); toast('حُفظ · التالي: ' + nx.name); } else { back(); } },
   openExc: () => tabTo('exc'),
   studsTop: () => { askK = 'top'; openIn('studs', {v:'ask'}); },
   focusSearch: () => { const i = $('#q'); if (i) { i.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(() => i.focus(), 250); } },
