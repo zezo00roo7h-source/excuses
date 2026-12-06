@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600&display=swap">
@@ -704,7 +704,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.2.2', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.3.0', APP_BUILD = '2026-12-06';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -840,10 +840,11 @@ function weakPin(p) {
 }
 const isEnc = s => ENC.includes(s);
 const db = {
-  put: async (s, v) => raw.put(s, isEnc(s) ? await enc(v) : v),
+  put: async (s, v) => { const r = await raw.put(s, isEnc(s) ? await enc(v) : v); if (isEnc(s)) syncQueue(s, v.id, v); return r; },
   get: async (s, id) => isEnc(s) ? dec(await raw.get(s, id)) : raw.get(s, id),
   all: async s => isEnc(s) ? Promise.all((await raw.all(s)).map(dec)) : raw.all(s),
-  del: raw.del, clear: raw.clear
+  del: async (s, id) => { const r = await raw.del(s, id); if (isEnc(s)) syncQueue(s, id, null); return r; },
+  clear: raw.clear
 };
 async function migratePlain() {
   const f = await raw.get('meta', 'enc'); if (f) return;
@@ -969,7 +970,7 @@ window.addEventListener('popstate', () => {
   else if (unlocked) toast('اضغطي رجوع مرة أخرى للخروج');
 });
 const TABROOT = {home:'home', att:'att', exc:'exc', studs:'studs', settings:'settings'};
-const tabOfView = top => top.tab || ({noor:'att', diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
+const tabOfView = top => top.tab || ({sync:'settings', noor:'att', diag:'settings', report:'settings', settings:'settings', ask:'settings', exc:'exc', att:'att', attcls:'att', week:'att', studs:'studs', cls:'studs', stu:'studs'}[top.v]) || 'home';
 let curTab = 'home'; const stacks = {};
 function tabTo(t, fresh) {
   armBack(); nav[nav.length - 1].y = window.scrollY;
@@ -1019,13 +1020,164 @@ async function renameTracks() {
     await raw.put('meta', {id:'clsRename1', at:Date.now(), n:plan.length});
   } catch (e) { console.error(e); }
 }
+/* ======================= المزامنة المشفّرة بين الجوالات =======================
+   - كل سجل يُشفَّر في الجوال بمفتاح مزامنة (AES-GCM 256) قبل رفعه، والسحابة (Firebase) لا ترى إلا نصاً مشفّراً.
+   - اسم كل سجل في السحابة بصمة HMAC، فلا تظهر التواريخ ولا أرقام الفصول.
+   - مفتاح المزامنة محفوظ في الجوال مشفّراً برمز الدخول، ويُنقل للجوال الثاني بكود الربط فقط.
+   - التعارض: الأحدث يكسب. المسودات لا تُزامَن. */
+const FB_DEFAULT = {apiKey:'', projectId:''};
+const SYNC_HOSTS = {auth:'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=', tok:'https://securetoken.googleapis.com/v1/token?key=', fs:'https://firestore.googleapis.com/v1/projects/'};
+let SY = null; /* {apiKey, projectId, keyB64, dev, lastTs, refresh, idTok, idExp, at, err} */
+let syKey = null, syMac = null, syTimer = null, syBusy = false, syFlushT = null, syApplying = false;
+const syNoSync = (s, id) => s === 'att' && /^draft\|/.test(String(id || ''));
+async function syLoad() {
+  SY = null; syKey = syMac = null;
+  const r = await raw.get('meta', 'sync'); if (!r || !r.ct || !DK) return;
+  try { SY = await decWith(DK, r); const raw32 = unb64(SY.keyB64);
+    syKey = await crypto.subtle.importKey('raw', raw32, {name:'AES-GCM'}, false, ['encrypt', 'decrypt']);
+    syMac = await crypto.subtle.importKey('raw', raw32, {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+  } catch (e) { SY = null; }
+}
+async function sySave() { if (!SY) return raw.del('meta', 'sync'); const r = await encWith(DK, Object.assign({id:'sync'}, SY)); r.id = 'sync'; await raw.put('meta', r); }
+const syHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function sySpace() { return syHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('space|' + SY.keyB64))).slice(0, 40); }
+async function syDocId(s, id) { return syHex(await crypto.subtle.sign('HMAC', syMac, new TextEncoder().encode(s + '|' + id))).slice(0, 40); }
+async function syQ() { const q = await raw.get('meta', 'syncq'); return q && Array.isArray(q.list) ? q.list : []; }
+async function sySetQ(list) { await raw.put('meta', {id:'syncq', list}); }
+async function syncQueue(s, id, v) {
+  if (!SY || syApplying || !id || syNoSync(s, id) || (v && v.kind === 'draft')) return;
+  try { const q = (await syQ()).filter(x => !(x.s === s && x.id === id)); q.push({s, id, at:Date.now()}); await sySetQ(q); } catch (e) {}
+  clearTimeout(syFlushT); syFlushT = setTimeout(() => syRun(false), 1500);
+}
+async function syAuth() {
+  if (SY.idTok && SY.idExp > Date.now() + 60000) return SY.idTok;
+  let j;
+  if (SY.refresh) { const r = await fetch(SYNC_HOSTS.tok + SY.apiKey, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'grant_type=refresh_token&refresh_token=' + encodeURIComponent(SY.refresh)}); if (r.ok) { j = await r.json(); SY.idTok = j.id_token; SY.refresh = j.refresh_token; SY.idExp = Date.now() + (Number(j.expires_in) || 3600) * 1000; await sySave(); return SY.idTok; } }
+  const r = await fetch(SYNC_HOSTS.auth + SY.apiKey, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({returnSecureToken:true})});
+  if (!r.ok) throw new Error('auth ' + r.status);
+  j = await r.json(); SY.idTok = j.idToken; SY.refresh = j.refreshToken; SY.idExp = Date.now() + (Number(j.expiresIn) || 3600) * 1000; await sySave(); return SY.idTok;
+}
+const syBase = () => SYNC_HOSTS.fs + SY.projectId + '/databases/(default)/documents';
+async function syFetch(url, body) {
+  const tok = await syAuth();
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + tok}, body:JSON.stringify(body)});
+  if (r.status === 401) { SY.idTok = null; SY.idExp = 0; }
+  if (!r.ok) throw new Error('fs ' + r.status);
+  return r.json();
+}
+/* رفع: يقرأ القيمة الحالية لكل سجل في الطابور، يشفّرها بمفتاح المزامنة، ويرفعها دفعات ≤ ~3 م.ب */
+async function syPush() {
+  let q = await syQ(); if (!q.length) return 0;
+  const space = await sySpace(); let sent = 0;
+  while (q.length) {
+    const batch = [], done = []; let size = 0;
+    for (const it of q) {
+      const v = await db.get(it.s, it.id);
+      const plain = JSON.stringify({s:it.s, id:it.id, v:v || null});
+      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = b64(await crypto.subtle.encrypt({name:'AES-GCM', iv}, syKey, new TextEncoder().encode(plain)));
+      if (batch.length && size + ct.length > 3e6) break;
+      const name = syBase().replace(SYNC_HOSTS.fs, 'projects/') + '/spaces/' + space + '/r/' + await syDocId(it.s, it.id);
+      batch.push({update:{name, fields:{iv:{stringValue:b64(iv)}, ct:{stringValue:ct}, at:{integerValue:String(it.at)}, dev:{stringValue:SY.dev}, del:{booleanValue:!v}}}, updateTransforms:[{fieldPath:'ts', setToServerValue:'REQUEST_TIME'}]});
+      done.push(it); size += ct.length; if (batch.length >= 100) break;
+    }
+    await syFetch(syBase() + ':commit', {writes:batch});
+    const cur = await syQ(); await sySetQ(cur.filter(x => !done.some(d => d.s === x.s && d.id === x.id && d.at === x.at)));
+    sent += done.length; q = q.slice(done.length);
+  }
+  return sent;
+}
+/* سحب: كل ما تغيّر في السحابة منذ آخر سحب (بتوقيت الخادم)، ويطبّق الأحدث فقط */
+async function syPull() {
+  const space = await sySpace(); let got = 0, more = true;
+  while (more) {
+    const where = {fieldFilter:{field:{fieldPath:'ts'}, op:'GREATER_THAN_OR_EQUAL', value:{timestampValue:SY.lastTs || '1970-01-01T00:00:00Z'}}};
+    const res = await syFetch(syBase() + '/spaces/' + space + ':runQuery', {structuredQuery:{from:[{collectionId:'r'}], where, orderBy:[{field:{fieldPath:'ts'}, direction:'ASCENDING'}], limit:200}});
+    const docs = (res || []).filter(x => x.document).map(x => x.document);
+    const pend = await syQ(); let last = SY.lastTs;
+    syApplying = true;
+    try {
+      for (const d of docs) {
+        const f = d.fields || {}, ts = f.ts && f.ts.timestampValue; if (ts) last = ts;
+        if (!f.ct || (f.dev && f.dev.stringValue === SY.dev)) continue;
+        let o; try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(f.iv.stringValue)}, syKey, unb64(f.ct.stringValue)))); } catch (e) { continue; }
+        if (!ENC.includes(o.s) || !o.id || syNoSync(o.s, o.id)) continue;
+        const at = Number(f.at && f.at.integerValue) || 0, mine = pend.find(x => x.s === o.s && x.id === o.id);
+        if (mine && mine.at > at) continue;
+        if (o.v) await raw.put(o.s, await enc(o.v)); else await raw.del(o.s, o.id);
+        got++;
+      }
+    } finally { syApplying = false; }
+    const moved = last !== SY.lastTs; SY.lastTs = last; await sySave();
+    more = docs.length === 200 && moved;
+  }
+  return got;
+}
+async function syRun(manual) {
+  if (!SY || syBusy || !unlocked) return; if (!navigator.onLine) { if (manual) toast('لا يوجد إنترنت. التغييرات محفوظة وستُرفع لاحقاً'); return; }
+  syBusy = true;
+  try {
+    await syPush(); const got = await syPull(); SY.at = Date.now(); SY.err = ''; await sySave();
+    if (got) { const top = nav[nav.length - 1]; await loadAll(); if (!(top.v === 'attcls' && attDraft && attDraft.dirty) && !$('#exForm') && $('#modal').hidden) render(); if (manual || got) toast('وصلت ' + got + ' تحديثات من الجوال الآخر'); }
+    else if (manual) toast('المزامنة محدّثة ✓');
+  } catch (e) { if (SY) { SY.err = String(e && e.message || e).slice(0, 80); try { await sySave(); } catch (x) {} } if (manual) toast('تعذرت المزامنة الآن، ستُعاد تلقائياً'); }
+  finally { syBusy = false; if (nav[nav.length - 1].v === 'sync') vSync(); }
+}
+function syStart() { clearInterval(syTimer); if (SY) { syTimer = setInterval(() => { if (!document.hidden) syRun(false); }, 20000); syRun(false); } }
+function syStop() { clearInterval(syTimer); syTimer = null; }
+const syCode = () => 'ER1.' + btoa(JSON.stringify({p:SY.projectId, k:SY.apiKey, s:SY.keyB64})).replace(/=+$/, '');
+function syParse(code) { try { const t = String(code).trim().replace(/^ER1\./, ''); const o = JSON.parse(atob(t + '==='.slice((t.length + 3) % 4))); return o && o.p && o.k && o.s && unb64(o.s).length === 32 ? o : null; } catch (e) { return null; } }
+async function syCreate(apiKey, projectId) {
+  const k = crypto.getRandomValues(new Uint8Array(32));
+  SY = {apiKey, projectId, keyB64:b64(k), dev:uid(), lastTs:'', refresh:'', idTok:'', idExp:0, at:0, err:''};
+  await sySave(); await syLoad();
+  const list = []; for (const s of ENC) for (const id of await raw.keys(s)) if (!syNoSync(s, id)) list.push({s, id, at:Date.now()});
+  await sySetQ(list); syStart();
+}
+async function syJoin(o) {
+  syStop();
+  for (const s of ENC) await raw.clear(s);
+  await raw.put('meta', {id:'seed', demo:false}); await sySetQ([]);
+  SY = {apiKey:o.k, projectId:o.p, keyB64:o.s, dev:uid(), lastTs:'', refresh:'', idTok:'', idExp:0, at:0, err:''};
+  await sySave(); await syLoad(); await loadAll();
+  await syRun(true); syStart();
+}
+async function syLeave() { syStop(); SY = null; syKey = syMac = null; await raw.del('meta', 'sync'); await sySetQ([]); }
+async function vSync() {
+  $('#barTitle').textContent = 'المزامنة بين الجوالات';
+  if (nav[nav.length - 1].v !== 'sync') return;
+  const q = SY ? (await syQ()).length : 0, kv = (a, b, c) => `<div class="kv"><span>${a}</span><span${c ? ' style="color:var(--' + c + ')"' : ''}>${b}</span></div>`;
+  if (!SY) {
+    $('#view').innerHTML = `<section class="group"><h2>${IC.cloud} ربط جوالين بنفس السجل</h2>
+      <p class="sub">كل تحضير أو عذر يُسجَّل في جوال يظهر في الجوال الآخر خلال ثوانٍ. البيانات تُشفَّر داخل الجوال قبل رفعها، والسحابة لا تستطيع قراءتها.</p>
+      <div class="notice">أنشئي المزامنة من <b>الجوال الأساسي</b> (الذي فيه البيانات الصحيحة)، ثم أدخلي كود الربط في الجوال الثاني.</div></section>
+      <section class="group"><h2>${IC.plus} الجوال الأساسي: إنشاء مزامنة</h2>
+      <form id="syCreateForm"><label class="field">Web API Key<input id="syKey" dir="ltr" value="${esc(FB_DEFAULT.apiKey)}" autocomplete="off" required></label>
+      <label class="field">Project ID<input id="syProj" dir="ltr" value="${esc(FB_DEFAULT.projectId)}" autocomplete="off" required></label>
+      <p class="err" id="syErr"></p><button class="btn primary" type="submit">إنشاء المزامنة ورفع البيانات</button></form></section>
+      <section class="group"><h2>${IC.link || IC.file} الجوال الثاني: الانضمام بكود</h2>
+      <form id="syJoinForm"><label class="field">كود الربط<textarea id="syCode" dir="ltr" required style="min-height:80px"></textarea></label>
+      <div class="notice">الانضمام <b>يستبدل كل بيانات هذا الجوال</b> ببيانات الجوال الأساسي. احفظي نسخة احتياطية أولاً إن كان فيه شيء تحتاجينه.</div>
+      <p class="err" id="syJErr"></p><button class="btn" type="submit">الانضمام</button></form></section>`;
+    return;
+  }
+  $('#view').innerHTML = `<section class="group"><h2>${IC.cloud} المزامنة مفعّلة</h2><div class="list">
+    ${kv('الحالة', SY.err ? 'متوقفة مؤقتاً — ستُعاد تلقائياً' : navigator.onLine ? 'تعمل' : 'بدون إنترنت — التغييرات محفوظة', SY.err ? 'warn-ink' : 'ok')}
+    ${kv('آخر مزامنة', SY.at ? new Date(SY.at).toLocaleTimeString('ar-SA-u-nu-latn', {hour:'numeric', minute:'2-digit'}) + ' · ' + esc(hijri(isoOf(new Date(SY.at)))) : 'لم تتم بعد')}
+    ${kv('بانتظار الرفع', q ? q + ' تغيير' : 'لا شيء ✓', q ? 'warn-ink' : '')}</div>
+    <div class="actions"><button class="btn primary grow" data-act="syNow">${IC.cloud} مزامنة الآن</button></div></section>
+    <section class="group"><h2>${IC.link || IC.file} كود الربط للجوال الثاني</h2>
+    <p class="sub">من يملك هذا الكود يستطيع قراءة السجل. أرسليه لجوالك الثاني فقط، ولا تنشريه.</p>
+    <div class="actions"><button class="btn grow" data-act="syShowCode">إظهار الكود ونسخه</button></div></section>
+    <section class="group"><h2>${IC.lock} إيقاف</h2><p class="sub">الإيقاف يفصل هذا الجوال فقط، ولا يحذف شيئاً من بياناته.</p>
+    <button class="btn danger" data-act="syLeave">إيقاف المزامنة على هذا الجوال</button></section>`;
+}
 async function enter() {
   unlocked = true; armBack();
   await migratePlain();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   const seeded = await db.get('meta', 'seed');
   if (!seeded) await seedDemo();
-  await loadAll(); await renameTracks(); applyTheme(); nav = [{v:'home'}]; $('#bar').hidden = false; $('#tabbar').hidden = false; render();
+  await loadAll(); await renameTracks(); try { await syLoad(); } catch (e) {} applyTheme(); nav = [{v:'home'}]; $('#bar').hidden = false; $('#tabbar').hidden = false; render(); syStart();
 }
 
 /* ---------- الصور ---------- */
@@ -1132,7 +1284,7 @@ function render() {
   if (nav.length === 1) curTab = 'home'; else if (nav[1].tab) curTab = nav[1].tab; else { curTab = tabOfView(nav[1]); nav[1].tab = curTab; }
   const tab = curTab;
   document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
+  ({home:vHome, cls:vClass, stu:vStudent, settings:vSettings, diag:vDiag, noor:vNoor, sync:vSync, report:vReport, att:vAtt, attcls:vAttCls, week:vWeek, exc:vExc, ask:vAsk, studs:vStuds}[top.v])(top);
 }
 const ILLU = `<svg class="illu" viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="5" fill="#E9D3DD"/><rect x="18" y="16" width="70" height="70" rx="10" fill="#fff" stroke="#E3C3D1" stroke-width="2"/><rect x="18" y="16" width="70" height="16" rx="10" fill="#E9C2D3"/><rect x="18" y="26" width="70" height="6" fill="#E9C2D3"/><rect x="32" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><rect x="68" y="9" width="6" height="14" rx="3" fill="#C98FA8"/><g fill="#E3C3D1"><rect x="30" y="42" width="7" height="6" rx="2"/><rect x="30" y="56" width="7" height="6" rx="2"/><rect x="30" y="70" width="7" height="6" rx="2"/></g><g fill="#EFD9E3"><rect x="42" y="43" width="30" height="4" rx="2"/><rect x="42" y="57" width="24" height="4" rx="2"/><rect x="42" y="71" width="18" height="4" rx="2"/></g><path d="M96 70c-2-12 4-22 14-26-1 11-6 20-14 26z" fill="#D7A6B8"/><path d="M95 72c-9-6-12-16-9-26 8 5 11 15 9 26z" fill="#C98FA8"/><circle cx="80" cy="74" r="13" fill="#B04F7A"/><path d="m74 74 4.5 4.5L87 70" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const TOOLS = [['startAtt','التحضير','tg', 'att'],['quickExcuse','عذر جديد','tgo','fplus'],['toolClasses','الفصول','tp','layers'],
@@ -1760,7 +1912,7 @@ async function vSettings() {
   try { const e = await navigator.storage.estimate(); if (e && e.usage != null) used = (e.usage / 1048576).toFixed(1) + ' م.ب'; } catch (e) {}
   if (nav[nav.length - 1].v !== 'settings') return;
   const sc = S.school;
-  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openNoor">${IC.check || IC.file}<span>الرصد في نظام نور</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
+  $('#view').innerHTML = `<div class="srows"><button class="mrow" data-act="openReport">${IC.chart}<span>التقارير</span>${IC.chev}</button><button class="mrow" data-act="openAsk">${IC.spark}<span>المساعد الذكي</span>${IC.chev}</button><button class="mrow" data-act="openSync">${IC.cloud}<span>المزامنة بين الجوالات${SY ? ' <span class="stb ok">مفعّلة</span>' : ''}</span>${IC.chev}</button><button class="mrow" data-act="openNoor">${IC.check || IC.file}<span>الرصد في نظام نور</span>${IC.chev}</button><button class="mrow" data-act="openDiag">${IC.shield}<span>التشخيص وسلامة البيانات</span>${IC.chev}</button><button class="mrow" data-act="quickExcuse">${IC.plus}<span>تسجيل عذر جديد</span>${IC.chev}</button><button class="mrow" data-act="openWeek">${IC.file}<span>الحصر الأسبوعي</span>${IC.chev}</button><button class="mrow" data-act="pdfOfficialToday">${IC.print}<span>كشف حضور وغياب طلاب المدرسة</span>${IC.chev}</button><button class="mrow" data-act="backup">${IC.cloud}<span>حفظ نسخة احتياطية الآن</span>${IC.chev}</button></div>
     <section class="group"><h2>${IC.school} بيانات المدرسة</h2>
     <p class="sub">تظهر في الرئيسية وفي رأس كل ورقة مطبوعة وخانة التوقيع.</p>
     <form id="schoolForm" style="display:flex;flex-direction:column;gap:12px">
@@ -2423,7 +2575,7 @@ async function runRestore() {
       o.del('meta', 'pin'); o.put('meta', {id:'enc', done:true}); o.put('meta', {id:'seed', demo:false});
     });
   } catch (e) { console.error(e); return err(e && e.name === 'QuotaExceededError' ? 'مساحة التخزين لا تكفي لهذه النسخة. لم يتغير شيء على الجهاز.' : 'تعذرت الاستعادة. لم يتغير شيء على الجهاز.'); }
-  restoreHead = restoreFile = null; closeModal(); DK = v.key; S.prefs = (await raw.get('meta', 'prefs')) || {}; applyTheme();
+  restoreHead = restoreFile = null; closeModal(); try { if (SY) await syLeave(); } catch (e) {} DK = v.key; S.prefs = (await raw.get('meta', 'prefs')) || {}; applyTheme();
   await enter(); toast('تمت الاستعادة والتحقق: ' + v.total + ' سجل' + (v.keyRec ? '. الرمز الآن هو رمز النسخة' : ''));
 }
 
@@ -2439,7 +2591,7 @@ const ACT = {
   settings: () => tabTo('settings'),
   navHome: () => tabTo('home'),
   openStuds: () => tabTo('studs'),
-  lock: async () => { try { await flushDraft(); } catch (e) {} S.classes = []; S.students = []; S.excuses = []; S.att = []; S.wnotes = []; S.drafts = []; S.logs = []; S.noor = new Map(); attDraft = null; renderLock(); },
+  lock: async () => { try { await flushDraft(); } catch (e) {} syStop(); SY = null; syKey = syMac = null; S.classes = []; S.students = []; S.excuses = []; S.att = []; S.wnotes = []; S.drafts = []; S.logs = []; S.noor = new Map(); attDraft = null; renderLock(); },
   askReset: () => confirmBox('نسيان رمز الدخول', 'لا يمكن فتح البيانات بدون الرمز. المتاح هو مسح كل ما في هذا الجهاز والبدء من جديد، ثم استعادة نسخة احتياطية إن كنتِ تتذكرين رمزها.', 'مسح كل شيء والبدء من جديد', async () => { for (const s of STORES) await raw.clear(s); await renderLock(); }),
   openClass: el => { if (!$('#modal').hidden) closeModal(); if (curTab === 'home') openIn('studs', {v:'cls', id:el.dataset.id}); else go({v:'cls', id:el.dataset.id}); },
   openStudent: el => { if (curTab === 'home') openIn('studs', {v:'stu', id:el.dataset.id}); else go({v:'stu', id:el.dataset.id}); },
@@ -2523,6 +2675,11 @@ const ACT = {
   pdfReport: () => reportPDF(),
   openReport: () => openIn('settings', {v:'report'}),
   openDiag: () => openIn('settings', {v:'diag'}),
+  openSync: () => openIn('settings', {v:'sync'}),
+  syNow: () => syRun(true),
+  syShowCode: () => { if (!SY) return; const c = syCode(); openModal(sheetHead('كود الربط') + `<p class="sub">في الجوال الثاني: المزيد ← المزامنة بين الجوالات ← الانضمام بكود، والصقي الكود.</p><textarea readonly dir="ltr" style="width:100%;min-height:110px;font-size:.8rem">${esc(c)}</textarea><div class="actions"><button class="btn primary grow" data-act="syCopy">نسخ الكود</button><button class="btn grow" data-act="close">تم</button></div>`); },
+  syCopy: async () => { try { await navigator.clipboard.writeText(syCode()); toast('نُسخ الكود'); } catch (e) { toast('انسخيه يدوياً من المربع'); } },
+  syLeave: () => confirmBox('إيقاف المزامنة', 'سيتوقف هذا الجوال عن استقبال وإرسال التحديثات. بياناته تبقى كما هي.', 'إيقاف', async () => { await syLeave(); vSync(); toast('أُوقفت المزامنة على هذا الجوال'); }),
   openNoor: () => { noorInit(); openIn('att', {v:'noor'}); },
   nrPreset: el => { const t = todayISO(), k = el.dataset.k; nr.k = k; nr.sel.clear();
     if (k === 'today') { nr.from = nr.to = t; } else if (k === 'week') { nr.from = weekStartOf(t); nr.to = t; } else if (k === 'month') { nr.from = hijriMonthStart(t); nr.to = t; } else if (k === 'all') { nr.from = '2000-01-01'; nr.to = t; }
@@ -2552,6 +2709,7 @@ const ACT = {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (SY && unlocked) setTimeout(() => syRun(false), 300);
   const m = lockMin();
   if (unlocked && m > 0 && hiddenAt && Date.now() - hiddenAt > m * 60000 && !$('#exForm') && !$('#bulkForm') && !$('#batchForm')) ACT.lock();
   hiddenAt = 0;
@@ -2668,6 +2826,14 @@ document.addEventListener('submit', async e => {
       if (n.length < 6) return $('#pinErr').textContent = 'الرمز الجديد يجب أن يكون 6 خانات على الأقل.';
       if (weakPin(n)) return $('#pinErr').textContent = 'هذا الرمز سهل التخمين (تكرار أو تسلسل). اختاري رمزاً آخر.';
       await wrapKey(n); closeModal(); toast('تم تغيير رمز الدخول');
+    } else if (f.id === 'syCreateForm') {
+      const k = $('#syKey').value.trim(), pj = $('#syProj').value.trim();
+      if (!/^AIza[\w-]{20,}$/.test(k) || !/^[a-z0-9-]{4,40}$/.test(pj)) return $('#syErr').textContent = 'تأكدي من نسخ Web API Key و Project ID كما هي من Firebase.';
+      $('#syErr').textContent = 'جارٍ التجهيز والرفع…'; await syCreate(k, pj);
+      await syRun(true); vSync(); if (SY && !SY.err) ACT.syShowCode(); else if (SY) $('#view').insertAdjacentHTML('afterbegin', '<div class="notice">تم الإنشاء، لكن الاتصال بـ Firebase لم ينجح بعد: ' + esc(SY.err) + '. تأكدي من تفعيل Anonymous و Firestore ثم اضغطي «مزامنة الآن».</div>');
+    } else if (f.id === 'syJoinForm') {
+      const o = syParse($('#syCode').value); if (!o) return $('#syJErr').textContent = 'الكود غير صحيح أو ناقص. انسخيه كاملاً.';
+      confirmBox('الانضمام للمزامنة', 'ستُستبدل كل بيانات هذا الجوال ببيانات الجوال الأساسي. متابعة؟', 'نعم، انضمي', async () => { toast('جارٍ تنزيل البيانات…'); await syJoin(o); nav = [{v:'home'}]; render(); });
     } else if (f.id === 'noorNoteForm') {
       const k = f.dataset.k, r = S.noor.get(k) || noorRec(k); r.note = $('#nrNote').value.trim().slice(0, 200);
       try { await db.put('att', r); S.noor.set(k, r); closeModal(); vNoor(); toast('حُفظت الملاحظة'); } catch (err) { toast('تعذر الحفظ، أعيدي المحاولة'); }
