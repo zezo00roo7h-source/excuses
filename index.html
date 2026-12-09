@@ -708,11 +708,11 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.4.4', APP_BUILD = '2026-12-06';
+const APP_VERSION = '4.4.5', APP_BUILD = '2026-12-09';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const CATS = [['medical','مرضي'],['appt','موعد مستشفى'],['family','ظرف عائلي'],['death','حالة وفاة'],['travel','سفر'],['transport','لا توجد وسيلة نقل'],['other','أخرى']];
+const CATS = [['medical','مرضي'],['appt','موعد مستشفى'],['family','ظرف عائلي'],['death','حالة وفاة'],['travel','سفر'],['transport','لا توجد وسيلة نقل'],['qudrat','اختبار قدرات'],['other','أخرى']];
 const catName = k => (CATS.find(c => c[0] === k) || CATS[5])[1];
 let fmtH = null; try { fmtH = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', {day:'numeric', month:'long', year:'numeric'}); } catch (e) {}
 const hijri = iso => { try { return fmtH ? fmtH.format(new Date(iso + 'T12:00:00')) : ''; } catch (e) { return ''; } };
@@ -873,9 +873,12 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 function applyTheme() { setTimeout(syncBarColor, 0); const t = S.prefs.theme, r = document.documentElement; r.style.setProperty('--fs', String(Number(S.prefs.fontScale) || 1)); if (t === 'light' || t === 'dark') { r.dataset.theme = t; themeSet = true; } else if (themeSet) { r.removeAttribute('data-theme'); themeSet = false; } }
 const schoolOf = c => (c && c.school === 2 && S.school.school2) ? S.school.school2 : (S.school.school || '');
 function schoolFor(list) { const set = new Set(); list.forEach(e => { const st = stu(e.studentId); if (st) set.add(schoolOf(cls(st.classId))); }); set.delete(''); return set.size === 1 ? [...set][0] : set.size ? [...set].join(' · ') : (S.school.school || ''); }
-const ABS = [['none','بدون عذر'],['sick','مريضة'],['travel','مسافرة'],['transport','لا توجد وسيلة نقل'],['death','حالة وفاة'],['family','ظروف عائلية'],['other','أخرى']];
+const ABS = [['none','بدون عذر'],['sick','مريضة'],['travel','مسافرة'],['transport','لا توجد وسيلة نقل'],['death','حالة وفاة'],['family','ظروف عائلية'],['qudrat','اختبار قدرات'],['other','أخرى']];
+/* بدون عذر مع نتيجة التواصل مع ولي الأمر: تُحفظ في سجل الغياب نفسه (contact + وقت التواصل) */
+const CONT = {noans:'تم التواصل ولم يتم الرد', ans:'تم التواصل وتم الرد'}, CONTS = {noans:'لم يرد', ans:'تم الرد'};
+const hhmm = t => { if (!t) return ''; const d = new Date(t); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0'); return (h % 12 || 12) + ':' + m; };
 const absName = k => (ABS.find(a => a[0] === k) || ABS[0])[1];
-const CAT2ABS = {medical:'sick', appt:'sick', travel:'travel', transport:'transport', death:'death', family:'family', other:'other'};
+const CAT2ABS = {medical:'sick', appt:'sick', travel:'travel', transport:'transport', death:'death', family:'family', qudrat:'qudrat', other:'other'};
 const isWeekend = iso => { const w = new Date(iso + 'T12:00:00').getDay(); return w === 5 || w === 6; };
 const attId = (date, cid) => date + '|' + cid;
 const attOf = (date, cid) => S.att.find(a => a.id === attId(date, cid));
@@ -1336,7 +1339,7 @@ const dayClosed = t => S.logs.some(l => l.type === 'dayclose' && l.note === t);
 function dayPlan(t) {
   const T = todayState(t), M = new Map();
   for (const r of noorAll(t, t)) M.set(r.sid, r);
-  const abs = []; T.done.forEach(r => Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { const s = stu(sid); if (!s) return; const eff = effReason(sid, t, ab.reason), n = M.get(sid), ex = anyExcuseOn(sid, t); abs.push({s, c:r.c, eff, unex:eff === 'none', exSt:ex ? (ex.status || 'ok') : '', noor:n ? n.at : 0, upd:n && n.upd, fol:followOf(sid, t)}); }));
+  const abs = []; T.done.forEach(r => Object.entries(r.rec.absent || {}).forEach(([sid, ab]) => { const s = stu(sid); if (!s) return; const eff = effReason(sid, t, ab.reason), n = M.get(sid), ex = anyExcuseOn(sid, t); abs.push({s, c:r.c, eff, unex:eff === 'none', contact:eff === 'none' ? ab.contact || '' : '', exSt:ex ? (ex.status || 'ok') : '', noor:n ? n.at : 0, upd:n && n.upd, fol:followOf(sid, t) || (eff === 'none' && ab.contact ? 'done' : null)}); }));
   const unNoor = abs.filter(a => !a.noor).length, needUpd = abs.filter(a => a.upd).length, toFollow = abs.filter(a => a.unex && !a.fol).length, later = abs.filter(a => a.unex && a.fol === 'later').length;
   const pe = S.excuses.filter(e => e.status === 'pending').length;
   const steps = [['att', 'تحضير الفصول', T.recs.length && !T.pend.length, T.pend.length ? 'باقي ' + T.pend.length + ' من ' + T.recs.filter(r => r.n).length : ''], ['noor', 'الرصد في نور', !abs.length || (!unNoor && !needUpd), unNoor ? unNoor + ' لم تُرصد' : needUpd ? needUpd + ' تحتاج تحديث' : ''], ['fol', 'التواصل مع الغائبات بدون عذر', !toFollow, toFollow ? toFollow + ' بانتظار التواصل' : later ? later + ' مؤجلة' : ''], ['exc', 'الأعذار المعلّقة', !pe, pe ? pe + ' تنتظر قرارك' : '']];
@@ -1692,7 +1695,7 @@ function renderAttRows() {
   const rows = all.map((s, i) => [s, i]).filter(([s]) => (attFilter === 'all' || (attFilter === 'abs') === !!attDraft.absent[s.id]) && (!qn || norm(s.name).includes(qn)));
   b.innerHTML = rows.map(([s, i]) => { const ab = attDraft.absent[s.id], ex = excuseOn(s.id, attDraft.date), pe = !ex && pendingOn(s.id, attDraft.date);
     return `<div class="arow ${ab ? 'abs' : ''}"><button class="atog" data-act="toggleAbs" data-id="${s.id}" aria-pressed="${ab ? 'true' : 'false'}"><span class="anum">${i + 1}</span>${avatar(s.name)}<span class="name">${esc(s.name)}</span><span class="apill">${ab ? 'غائبة' : 'حاضرة'}</span></button>
-      ${ab ? `<div class="aex"><select class="absReason" data-id="${s.id}" aria-label="سبب غياب ${esc(s.name)}">${ABS.map(([k, l]) => `<option value="${k}" ${ab.reason === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn small" data-act="attExcuse" data-id="${s.id}">${IC.plus} عذر</button></div>${ex ? `<span class="exhint">عذر معتمد في التطبيق: ${esc(catName(ex.category))}</span>` : pe ? `<span class="exhint pend">عذر قيد المراجعة</span>` : ''}` : ''}</div>`; }).join('') || `<div class="empty"><span>${all.length ? (attFilter === 'abs' ? 'ما فيه غائبات.' : attFilter === 'pre' ? 'ما فيه حاضرات.' : 'ما فيه نتائج.') : 'لا توجد طالبات في هذا الفصل.'}</span></div>`;
+      ${ab ? `<div class="aex"><select class="absReason" data-id="${s.id}" aria-label="سبب غياب ${esc(s.name)}">${ABS.map(([k, l]) => `<option value="${k}" ${ab.reason === k && !(k === 'none' && ab.contact) ? 'selected' : ''}>${l}</option>` + (k === 'none' ? Object.entries(CONT).map(([c, cl]) => `<option value="none:${c}" ${ab.reason === 'none' && ab.contact === c ? 'selected' : ''}>بدون عذر · ${cl}</option>`).join('') : '')).join('')}</select><button class="btn small" data-act="attExcuse" data-id="${s.id}">${IC.plus} عذر</button></div>${ex ? `<span class="exhint">عذر معتمد في التطبيق: ${esc(catName(ex.category))}</span>` : pe ? `<span class="exhint pend">عذر قيد المراجعة</span>` : ''}` : ''}</div>`; }).join('') || `<div class="empty"><span>${all.length ? (attFilter === 'abs' ? 'ما فيه غائبات.' : attFilter === 'pre' ? 'ما فيه حاضرات.' : 'ما فيه نتائج.') : 'لا توجد طالبات في هذا الفصل.'}</span></div>`;
   const cnt = $('#attCount'); if (cnt) { cnt.innerHTML = `<div><b>${all.length}</b><span>المسجلات</span></div><div class="p"><b>${all.length - n}</b><span>الحاضرات</span></div><div class="a"><b>${n}</b><span>الغائبات</span></div>`; cnt.setAttribute('aria-label', `المسجلات ${all.length} · الحاضرات ${all.length - n} · الغائبات ${n}`); }
   const sb = $('#saveAttBtn'); if (sb) sb.innerHTML = attCls().every(c => c.id === attDraft.cid || attOf(attDraft.date, c.id)) ? 'انتهيت · ملخص اليوم' : 'انتهيت · رجوع للفصول';
   const st = $('#attState'), rec = attOf(attDraft.date, attDraft.cid);
@@ -1733,7 +1736,7 @@ function vDay() {
   const pre = T.reg - T.abs, ex = D.abs.filter(a => !a.unex).length, hp = hParts(t);
   const tag = a => a.unex ? (a.exSt === 'pending' ? '<span class="stb pend">عذر معلّق</span>' : '<span class="stb rej">بدون عذر</span>') : `<span class="stb ok">${esc(absName(a.eff))}</span>`;
   const nst = a => a.upd ? '<span class="stb rej">تحديث في نور</span>' : a.noor ? '<span class="stb ok">مرصودة ✓</span>' : '<span class="stb">لم تُرصد</span>';
-  const fst = a => a.unex ? (a.fol === 'done' ? '<span class="stb ok">تم التواصل</span>' : a.fol === 'later' ? '<span class="stb pend">مؤجلة</span>' : '') : '';
+  const fst = a => a.unex ? (a.contact ? `<span class="stb ${a.contact === 'ans' ? 'ok' : 'pend'}">${CONT[a.contact]}</span>` : a.fol === 'done' ? '<span class="stb ok">تم التواصل</span>' : a.fol === 'later' ? '<span class="stb pend">مؤجلة</span>' : '') : '';
   let g = '', rows = '';
   for (const a of D.abs) { const gg = a.c.name; if (gg !== g) { rows += `<div class="nrg">${esc(gg)}</div>`; g = gg; }
     rows += `<div class="drow"><button class="dname" data-act="openStudent" data-id="${a.s.id}">${avatar(a.s.name)}<span class="txt"><span class="name">${esc(a.s.name)}</span><span class="chips">${tag(a)}${nst(a)}${fst(a)}</span></span></button>
@@ -2403,6 +2406,7 @@ async function pdfOfficial(date) {
           check(cx(rr === 'none' ? 6 : 5), ry + RH / 2);
           if (s.phone && s.phone2) { txt(s.phone, cx(7), ry + 19, '16px ' + BF); txt(s.phone2, cx(7), ry + 38, '16px ' + BF); } else if (s.phone || s.phone2) txt(s.phone || s.phone2, cx(7), by, '19px ' + BF);
           if (rr !== 'none') { x.font = '18px ' + BF; txt(fit(x, absName(rr), COLS[10][1] - 10), cx(10), by, '18px ' + BF); }
+          else { const ab = rec.absent[s.id]; if (ab.contact) { if (ab.cat) txt(hhmm(ab.cat), cx(8), by, '17px ' + BF); x.font = '17px ' + BF; txt(fit(x, CONTS[ab.contact], COLS[9][1] - 8), cx(9), by, '17px ' + BF); } }
         }
         y = top + bh; i += k;
       }
@@ -2422,7 +2426,7 @@ async function pdfDaily() {
     if (!r.rec) { y = await d.note(y, 'لم يُحضَّر هذا الفصل'); continue; }
     const ids = Object.keys(r.rec.absent || {}), absent = r.st.filter(s => ids.includes(s.id)); reg += r.st.length; abs += absent.length;
     y = await d.note(y - 20, 'المسجلات: ' + r.st.length + '   ·   الحضور: ' + (r.st.length - absent.length) + '   ·   الغياب: ' + absent.length);
-    const rows = absent.length ? absent.map((s, i) => { const rr = effReason(s.id, date, r.rec.absent[s.id].reason); return [String(i + 1), {t:s.name, b:true}, rr === 'none' ? 'بدون عذر' : 'بعذر', rr === 'none' ? '—' : absName(rr), s.phone || s.phone2 || '', '', '']; }) : [['', 'لا يوجد غياب', '', '', '', '', '']];
+    const rows = absent.length ? absent.map((s, i) => { const rr = effReason(s.id, date, r.rec.absent[s.id].reason); return [String(i + 1), {t:s.name, b:true}, rr === 'none' ? 'بدون عذر' : 'بعذر', rr === 'none' ? '—' : absName(rr), s.phone || s.phone2 || '', rr === 'none' ? hhmm(r.rec.absent[s.id].cat) : '', rr === 'none' ? CONTS[r.rec.absent[s.id].contact] || '' : '']; }) : [['', 'لا يوجد غياب', '', '', '', '', '']];
     y = await d.table(y, ['م', 'اسم الطالبة', 'نوع الغياب', 'سبب الغياب', 'رقم الهاتف', 'الزمن', 'المجيب'], [50, 330, 120, 180, 180, 100], rows);
     y += 10;
   }
@@ -2762,7 +2766,8 @@ const ACT = {
     if (!ph.length) return toast('ما فيه رقم ولي أمر مسجل');
     openModal(sheetHead('اتصال بولي أمر ' + s.name) + `<div class="actions">${ph.map(([l, n]) => `<a class="btn primary grow" href="tel:${esc(String(n).replace(/[^\d+]/g, ''))}">${IC.phone} ${l} · ${bdi(n)}</a>`).join('')}</div>
       <p class="sub">بعد المكالمة سجّلي النتيجة:</p><div class="fchips">${[['ok','وعد بإحضار العذر'],['sick','أفاد بأنها مريضة'],['noans','لم يرد'],['other','أخرى']].map(([k, l]) => `<button class="chipbtn" data-act="dayCallRes" data-id="${s.id}" data-k="${k}">${l}</button>`).join('')}</div>`); },
-  dayCallRes: async el => { const l = el.textContent; await addLog(el.dataset.id, 'call', '', l); closeModal(); render(); toast('انحفظت نتيجة التواصل'); },
+  dayCallRes: async el => { const l = el.textContent, sid = el.dataset.id, t = todayISO(); await addLog(sid, 'call', '', l);
+    const rec = S.att.find(a => a.date === t && !a.kind && a.absent && a.absent[sid]); if (rec && rec.absent[sid].reason === 'none') { const r2 = JSON.parse(JSON.stringify(rec)); r2.absent[sid].contact = el.dataset.k === 'noans' ? 'noans' : 'ans'; r2.absent[sid].cat = Date.now(); try { await db.put('att', r2); Object.assign(rec, r2); } catch (e) {} } closeModal(); render(); toast('انحفظت نتيجة التواصل'); },
   dayMsg: el => msgForm(el.dataset.id),
   dayExcuse: el => { const s = stu(el.dataset.id); if (!s) return; const d = el.dataset.d || todayISO(); nav.push({v:'stu', id:s.id}); render(); excuseForm({id:'', studentId:s.id, date:d, dateTo:d, days:1, category:'medical', notes:'', photos:[], status:''}, null, true); },
   dayLater: async el => { await addLog(el.dataset.id, 'later', '', ''); render(); toast('أُجّلت المتابعة، وتبقى ظاهرة في ملخص الأيام القادمة'); },
@@ -2884,7 +2889,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'nrSort') { nr.sort = e.target.value; vNoor(); return; }
   if (e.target.classList && e.target.classList.contains('nrChk')) { const k = e.target.dataset.k; if (e.target.checked) nr.sel.add(k); else nr.sel.delete(k); noorBar(); return; }
   if (e.target.id === 'ecat') { exf.cat = e.target.value; exf.lim = 60; excList(); return; }
-  if (e.target.classList && e.target.classList.contains('absReason') && attDraft) { const a = attDraft.absent[e.target.dataset.id]; if (a) { a.reason = e.target.value; attDraft.dirty = true; saveDraftSoon(); renderAttRows(); } return; }
+  if (e.target.classList && e.target.classList.contains('absReason') && attDraft) { const a = attDraft.absent[e.target.dataset.id]; if (a) { const [r, c] = e.target.value.split(':'); a.reason = r; if (c) { if (a.contact !== c) a.cat = Date.now(); a.contact = c; } else { delete a.contact; delete a.cat; } attDraft.dirty = true; saveDraftSoon(); renderAttRows(); } return; }
   if (e.target.id === 'bCatAll' && bp) { syncBatch(); bp.rows.forEach(o => o.cat = e.target.value); renderBatch(); return; }
   if (e.target.id === 'wkNum') { wk.start = e.target.value; vWeek(); return; }
   if (e.target.id === 'wkTerm') { S.prefs = Object.assign({}, S.prefs, {id:'prefs', term:Number(e.target.value) || 1}); try { await raw.put('meta', S.prefs); } catch (err) {} vWeek(); return; }
