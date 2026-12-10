@@ -708,7 +708,7 @@ body.onhome main.wrap{padding-top:calc(var(--s3) + env(safe-area-inset-top,0px))
 document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VERSION = '4.4.5', APP_BUILD = '2026-12-09';
+const APP_VERSION = '4.4.6', APP_BUILD = '2026-12-10';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const norm = s => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1375,7 +1375,6 @@ function vHome() {
   const draftN = S.drafts.filter(d => d.date === t).length;
   $('#view').innerHTML = `<header class="apphead"><span class="appic">${IC.att}</span><div class="ttl"><h1>سجل أعذار الطالبات</h1><p>كل ما تحتاجينه لإدارة يومك المدرسي</p></div><button class="hbtn2" data-act="focusSearch" aria-label="بحث">${IC.search}</button><button class="hbtn2" data-act="settings" aria-label="المزيد">${IC.dots}</button></header>
     <section class="dash hero2"><div class="h2top"><div class="h2tx"><span class="hi">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${first ? '، ' + esc(first) : ''}</span><h2>${esc(sc.school || 'سجل أعذار الطالبات')}</h2><span class="hd">${esc(dayName(t))} ${hp0 ? esc(hp0.d + ' ' + hMonthName(t).replace(/\s*\d+\s*هـ$/, '')) : ''}<span class="dot">·</span>${esc(greg)}</span><span class="hs">${state}</span>${draftN && !/contAtt/.test(btn) ? `<button class="hs dr hdr" data-act="resumeDraft">● ${draftN === 1 ? 'مسودة تحضير لم تُعتمد' : draftN + ' مسودات لم تُعتمد'} · <u>استكمليها</u></button>` : ''}</div>${ILLU}</div>${!T.we && T.recs.length ? `<div class="hprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${heroPct}" aria-label="إنجاز مهام اليوم ${heroPct}%"><i style="width:${heroPct}%"></i></div>` : ''}${btn}</section>
-    ${!T.we && T.recs.some(r => r.n) ? `<section class="hsec"><div class="shead"><h3>تحضير اليوم</h3><span class="sub">اضغطي على الفصل</span></div><div class="tools ctools">${clsTiles(t)}</div></section>` : ''}
     <div class="stat3"><button class="s3" data-act="openStuds" aria-label="الفصول ${S.classes.length}، افتحي الفصول"><span class="si tp">${IC.users}</span><b>${S.classes.length}</b><span>الفصول</span></button><button class="s3" data-act="openStuds" aria-label="الطالبات ${S.students.length}"><span class="si tp">${IC.cap}</span><b>${S.students.length}</b><span>الطالبات</span></button><button class="s3" data-act="startAtt" aria-label="تم التحضير ${T.done.length} من ${T.recs.length}، افتحي التحضير"><span class="si tp">${IC.att}</span><b>${T.we ? '—' : T.done.length + '/' + T.recs.length}</b><span>تم التحضير</span></button></div>
     ${S.classes.length ? `<section class="hsec"><div class="shead"><h3>الأدوات السريعة</h3></div><div class="tools">${TOOLS.map(([a, l, c, ic]) => `<button class="tool" data-act="${a}"><span class="ti ${c}">${IC[ic]}</span><span>${l}</span></button>`).join('')}</div></section>` : ''}
     <section class="search"><div class="searchrow">
@@ -1465,8 +1464,8 @@ function homeList() {
     const lb = S.lastBackup;
     const bd = backupDays();
     if (false) h += `<div class="notice"><span>${lb ? 'مرّ أكثر من ' + periodWord(bd) + ' على آخر نسخة احتياطية.' : 'لم تُحفظ أي نسخة احتياطية بعد.'} احفظي نسخة الآن حتى لا تضيع البيانات إن تغيّر الجوال.</span><button class="btn small" data-act="backup">حفظ نسخة احتياطية</button></div>`;
-    /* الفصول تظهر مرة واحدة فقط: في «تحضير اليوم» أعلى الرئيسية. ملفات الفصول في تبويب الطالبات. */
-    if (!S.classes.length) h += `<section class="hsec"><div class="shead"><h3>الفصول</h3><button class="lnk" data-act="addClass">${IC.plus} فصل</button></div><div class="empty">${IC.users}<span>لا توجد فصول بعد. ابدئي بإضافة فصل، ثم أضيفي طالباته دفعة واحدة.</span></div></section>`;
+    h += `<section class="hsec"><div class="shead"><h3>الفصول <span class="n">${S.classes.length}</span></h3><button class="lnk" data-act="addClass">${IC.plus} فصل</button></div>`;
+    h += S.classes.length ? `<div class="ccards">${S.classes.map(classItem).join('')}</div></section>` : `<div class="empty">${IC.users}<span>لا توجد فصول بعد. ابدئي بإضافة فصل، ثم أضيفي طالباته دفعة واحدة.</span></div></section>`;
   } else if (qd) {
     const ex = searchExcuses();
     h += `<div class="sec-title"><h2>أعذار ${esc(hijri(qd) || qd)}</h2>${ex.length ? `<button class="btn small" data-act="pdfDate">${IC.pdf} تصدير PDF</button>` : ''}</div>`;
